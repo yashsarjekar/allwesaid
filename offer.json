@@ -1,5 +1,5 @@
 {
-  "name": "All We Said",
+  "name": "All We Said", "site": "https://allwesaid.in",
   "sell": "pdf",
   "pdf": { "inr": 299, "usd": 9, "best": 120 },
   "contact": "hello@allwesaid.in",

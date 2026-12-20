@@ -18,13 +18,15 @@ BOOK = hashlib.sha256(b"a chat").hexdigest()
 OTHER = hashlib.sha256(b"another chat").hexdigest()
 ADMIN = ("owner", "a-long-test-password")
 SECRET = "whsec_" + base64.b64encode(b"sixteen byte key").decode()
-PAGES = ("index", "make", "paid", "privacy", "terms", "refunds", "contact", "print-it", "order", "404")
+GUIDES = ("print-whatsapp-chat", "whatsapp-chat-to-pdf", "how-to-export-whatsapp-chat", "whatsapp-chat-book-gift")
+PAGES = ("index", "make", "paid", "privacy", "terms", "refunds", "contact", *GUIDES, "order", "404")
 
 
 def settings(tmp_path, **more):
-    (tmp_path / "dist").mkdir(exist_ok=True)
+    (tmp_path / "dist").mkdir(parents=True, exist_ok=True)
     for n in PAGES:
         (tmp_path / "dist" / f"{n}.html").write_text(f"<title>{n}</title>")
+    (tmp_path / "dist" / "sitemap.xml").write_text("<urlset></urlset>")
     return Settings(**{"sell": "pdf", "data": tmp_path / "data", "site": tmp_path / "dist", "admin_password": ADMIN[1], "base_url": "http://testserver",
                        "dodo_key": "", "dodo_product": "", "dodo_webhook_secret": SECRET, "trust_proxy": True} | more)
 
@@ -81,9 +83,24 @@ def test_limits(site):
 def test_print_is_off(site):
     assert site.post("/api/orders", json={}).status_code == 404
     assert site.get("/order").status_code == 404
-    for path in ("/", "/make", "/paid", "/privacy", "/terms", "/refunds", "/contact", "/print-it"):
+    for path in ("/", "/make", "/paid", "/privacy", "/terms", "/refunds", "/contact", *(f"/{g}" for g in GUIDES)):
         assert site.get(path).status_code == 200, path
     assert site.post("/api/event", json={"what": "downloaded"}).status_code == 204
+
+
+def test_search_engines(site, tmp_path):
+    # Before launch: nothing may be listed.
+    assert site.get("/robots.txt").text == "User-agent: *\nDisallow: /\n"
+    assert site.get("/").headers["x-robots-tag"] == "noindex"
+    # The old print page moved for good, and the sitemap is served.
+    r = site.get("/print-it")
+    assert r.status_code == 301 and r.headers["location"] == "/print-whatsapp-chat"
+    assert site.get("/sitemap.xml").status_code == 200
+    # After launch, with SEARCH=open.
+    with TestClient(make_app(settings(tmp_path / "open", search_open=True))) as c:
+        robots = c.get("/robots.txt").text
+        assert "Disallow: /\n" not in robots and "Disallow: /api/" in robots and "Sitemap: https://" in robots
+        assert "x-robots-tag" not in c.get("/").headers and "x-robots-tag" not in c.get("/how-to-export-whatsapp-chat").headers
 
 
 def test_unpaid_checkouts_are_erased(site):

@@ -33,10 +33,12 @@ from .store import PARTS, Store, look_at_pdf, tidy
 log = logging.getLogger("orders")
 STATES = json.loads((ROOT / "src/web/states.json").read_text())
 PAGES = {"/": "index.html", "/make": "make.html", "/privacy": "privacy.html", "/terms": "terms.html", "/refunds": "refunds.html",
-         "/contact": "contact.html", "/print-it": "print-it.html"}
+         "/contact": "contact.html", "/print-whatsapp-chat": "print-whatsapp-chat.html", "/whatsapp-chat-to-pdf": "whatsapp-chat-to-pdf.html",
+         "/how-to-export-whatsapp-chat": "how-to-export-whatsapp-chat.html", "/whatsapp-chat-book-gift": "whatsapp-chat-book-gift.html"}
+MOVED = {"/print-it": "/print-whatsapp-chat"}  # old addresses, sent on for good (301)
 SELLING = {"pdf": {"/paid": "paid.html"}, "print": {"/order": "order.html"}}
 BOOK = r"[0-9a-f]{64}"
-LOOSE = ("emoji.json", "icon.svg", "example-chat.zip")
+LOOSE = ("emoji.json", "icon.svg", "example-chat.zip", "sitemap.xml")
 EVENTS = Literal["visit", "chat_opened", "book_read", "order_started", "downloaded", "example_downloaded"]
 
 
@@ -204,6 +206,8 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "no-referrer"
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if not s.search_open:
+            h["X-Robots-Tag"] = "noindex"  # nothing is listed by search engines before launch
         # The text engine is WebAssembly, which needs its own permission here.
         h.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         if s.base_url.startswith("https://"):
@@ -492,9 +496,14 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         store.totals()
         return {"ok": True}
 
+    for old, new in MOVED.items():
+        app.add_api_route(old, (lambda to: lambda: RedirectResponse(to, 301))(new), methods=["GET", "HEAD"], include_in_schema=False)
+
     @app.get("/robots.txt")
     def robots():
-        return Response("User-agent: *\nDisallow: /\n", media_type="text/plain")  # opens up only when we launch
+        if not s.search_open:  # opens up only when we launch, with SEARCH=open
+            return Response("User-agent: *\nDisallow: /\n", media_type="text/plain")
+        return Response(f"User-agent: *\nDisallow: /api/\nDisallow: /admin\nDisallow: /pay/\nDisallow: /paid\n\nSitemap: {OFFER['site']}/sitemap.xml\n", media_type="text/plain")
 
     for folder in ("assets", "fonts", "pictures"):
         app.mount(f"/{folder}", Packed(directory=s.site / folder, check_dir=False))

@@ -31,13 +31,18 @@ Sales are kept in `data/`. Payment uses a stand-in page until you add Dodo test 
 | `DODO_PRODUCT_ID` | The product you made in Dodo (below) |
 | `DODO_WEBHOOK_SECRET` | Starts with `whsec_`. Lets Dodo report a payment to `/api/dodo` (event `payment.succeeded`) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Printed books only. Test keys starting with `rzp_test_` |
+| `SEARCH` | `open` lets search engines list the site. Leave it unset until launch: the server then answers `Disallow: /` and `X-Robots-Tag: noindex` |
 | `BASE_URL` | The site's own address. Razorpay sends the buyer back here |
 | `DATA_DIR` | Where orders are kept |
 | `TRUST_PROXY` | `1` only on a host that writes the visitor's address in `X-Real-IP` |
 
 Never put these in a file that is shared or uploaded.
 
-The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`) are in `offer.json`. The website and the server both read it, so rebuild after a change. **`contact` is a placeholder**: that address does not exist yet.
+The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`) are in `offer.json`. The website and the server both read it, so rebuild after a change. **`contact` and `site` are placeholders**: the domain has not been bought yet. `site` is the address used in canonical tags, share previews and `sitemap.xml`.
+
+## Search
+
+The plan, with every question mapped to one page, is in `../docs/seo-plan.md`. Each guide in `src/web/guides.jsx` answers the questions people ask Google, and the same answers go into its structured data. The build adds a canonical address and a share preview to every page that may be listed, and writes `dist/sitemap.xml`. The share picture is `public/pictures/share.jpg`; draw it again with `.venv/bin/python scripts/make-share.py` after changing the cover.
 
 ## Set up Dodo Payments (you do this, in test mode)
 
@@ -117,6 +122,7 @@ On the phone, open `http://` followed by that address and `:4180`. While it runs
 | `src/core/worker.js` | Runs all of it in the background |
 | `src/core/paint.js` | Draws the same pages on screen |
 | `src/web/` | The website (React) |
+| `src/web/guides.jsx`, `src/web/seo.jsx` | The guides, and what search engines read |
 | `scripts/build-site.mjs` | Builds the site and writes each page as plain HTML |
 | `src/core/sha256.js` | The chat fingerprint |
 | `src/web/buy.jsx`, `src/web/paid.jsx` | Paying and downloading |

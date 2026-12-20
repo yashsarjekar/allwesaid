@@ -1,4 +1,5 @@
 // The pages that are only for reading. They are turned into plain HTML when the site is built.
+import { GUIDES, SITE, Schema, faqData } from './seo.jsx';
 import { NAME, OFFER, rupees } from './site.js';
 
 const PRICE = `${rupees(OFFER.pdf.inr)} in India, $${OFFER.pdf.usd} elsewhere`;
@@ -8,12 +9,13 @@ export function Top({ small }) {
     <p className="testbar">Test version: no real payments.</p>
     <header className={`top ${small ? 'small' : ''}`}>
       <a className="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32" />{NAME}</a>
-      {!small && <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#price">Price</a><a href="/print-it">Print it</a></nav>}
+      {!small && <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#price">Price</a><a href="/#guides">Guides</a></nav>}
     </header>
   </>;
 }
 export const Foot = () => <footer className="foot">
   <p>{NAME} turns chats you export yourself into books. It is not connected with WhatsApp or Meta.</p>
+  <p className="links">{GUIDES.map(([p, t]) => <a key={p} href={p}>{t}</a>)}</p>
   <p className="links"><a href="/privacy">Your chat and privacy</a><a href="/terms">Terms</a><a href="/refunds">Refunds</a><a href="/contact">Contact</a></p>
 </footer>;
 
@@ -28,11 +30,24 @@ const FIRST = [
   ['mine', 'Where? Oh. Wow', '11:21 am'], ['theirs', 'Same moon, 9 km apart', '11:24 am'],
 ];
 
+// The questions people ask Google about chat books, and ours. The same words go into the structured data.
+const HOME_QS = [
+  { q: 'How do I make a WhatsApp chat book?', a: 'Export the chat from WhatsApp, open the file here and choose what goes in. The book is made in your browser in a few minutes, and you can read every page free before you pay.' },
+  { q: 'Can I turn my WhatsApp chat into a book for free?', a: `You can read every page of your own book free, and download the example book free. The PDF of your own chat is ${PRICE}, paid once.` },
+  { q: 'How much does a chat book cost?', a: `The PDF is ${PRICE}. If you want it on paper, the print shop you choose charges for printing and binding, so ask them for a quote.` },
+  { q: 'Is my chat uploaded?', a: 'No. Opening the chat, choosing, reading and making the PDF all happen on your own device. We receive only a code made from the chat, so we know it is paid for.' },
+  { q: 'My chat has 50,000 messages. Will it fit?', a: `Yes, a PDF has no page limit. A very long book works best on a computer, and costs more to print. You can also choose a shorter time, or let us pick the best moments from every month, up to ${OFFER.pdf.best} pages. WhatsApp itself may leave the oldest messages out of a very long export.` },
+  { q: 'Can I take out a private message?', a: 'Yes. Tap it in the preview and it is gone from the book. When we pick the best moments, we also try to leave out codes and account numbers, but please read your pages.' },
+  { q: 'What about voice messages and videos?', a: 'A page cannot play them. The book shows a short note, such as “Voice message”, in their place.' },
+  { q: 'I changed phones and lost my chats. Can you get them back?', a: 'No. We can only use a chat you can still open and export. That is the reason to make a book while you still have it.' },
+  { q: 'Do I need the other person’s permission?', a: 'They wrote half of this book. If it is a gift, think about whether they would be happy to see it on paper, and take out anything they would not want there.' },
+];
+
 export const Home = () => <>
   <div className="hero">
     <Top />
     <div className="heroin">
-      <h1><span className="say theirs">Phones change. <br />Chats get lost.</span> <span className="say mine">Keep yours <br />as a book.</span></h1>
+      <h1><span className="kicker">The WhatsApp chat book</span><span className="say theirs">Phones change. <br />Chats get lost.</span> <span className="say mine">Keep yours <br />as a book.</span></h1>
       <div className="stage" aria-hidden="true"><div className="book"><img src="/pictures/cover.webp" alt="" width="723" height="1025" /></div></div>
       <div className="pitch">
         <p>Turn a WhatsApp chat into a book, with the photos, the emoji and the Hindi in place. Read every page free before you pay. Keep the PDF for ever, or print it at any shop.</p>
@@ -83,12 +98,18 @@ export const Home = () => <>
 
     <section aria-labelledby="printh" className="two-up">
       <div><h2 id="printh">Want it on paper?</h2><p>Take the PDF to a print shop and ask for A5, colour, both sides, with a spiral, soft or hard binding. We wrote down exactly what to ask for.</p></div>
-      <p><a className="plain" href="/print-it">How to print your book</a></p>
+      <p><a className="plain" href="/print-whatsapp-chat">How to print a WhatsApp chat</a></p>
     </section>
 
     <section id="export" aria-labelledby="exporth">
       <h2 id="exporth">How to export your chat</h2>
       <ExportHelp />
+      <p><a href="/how-to-export-whatsapp-chat">Where to find the file, and what to do if Export chat is missing</a></p>
+    </section>
+
+    <section id="guides" aria-labelledby="guidesh">
+      <h2 id="guidesh">Guides</h2>
+      <ul className="guides">{GUIDES.map(([p, t]) => <li key={p}><a href={p}>{t}</a></li>)}</ul>
     </section>
 
     <section aria-labelledby="private">
@@ -102,19 +123,19 @@ export const Home = () => <>
 
     <section aria-labelledby="faq" className="faq">
       <h2 id="faq">Questions</h2>
-      <details><summary>My chat has 50,000 messages. Will it fit?</summary><p>Yes, a PDF has no page limit. A very long book works best on a computer, and costs more to print. You can also choose a shorter time, or let us pick the best moments from every month, up to {OFFER.pdf.best} pages. WhatsApp itself may leave the oldest messages out of a very long export.</p></details>
-      <details><summary>Can I take out a private message?</summary><p>Yes. Tap it in the preview and it is gone from the book. When we pick the best moments, we also try to leave out codes and account numbers, but please read your pages.</p></details>
-      <details><summary>What about voice messages and videos?</summary><p>A page cannot play them. The book shows a short note, such as “Voice message”, in their place.</p></details>
-      <details><summary>I changed phones and lost my chats. Can you get them back?</summary><p>No. We can only use a chat you can still open and export. That is the reason to make a book while you still have it.</p></details>
-      <details><summary>Do I need the other person’s permission?</summary><p>They wrote half of this book. If it is a gift, think about whether they would be happy to see it on paper, and take out anything they would not want there.</p></details>
+      {HOME_QS.map(({ q, a }) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
     </section>
   </main>
   <Foot />
+  <Schema data={{ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Organization', '@id': `${SITE}/#org`, name: NAME, url: `${SITE}/`, email: OFFER.contact },
+    { '@type': 'WebSite', '@id': `${SITE}/#site`, name: NAME, url: `${SITE}/`, inLanguage: 'en', publisher: { '@id': `${SITE}/#org` } }] }} />
+  <Schema data={faqData(HOME_QS)} />
 </>;
 
 export const ExportHelp = () => <div className="two">
   <div><h3>On Android</h3><ol><li>Open the chat and tap the three dots at the top.</li><li>Tap <b>More</b>, then <b>Export chat</b>.</li><li>Choose <b>Include media</b> if you want photos.</li><li>Save the file to your phone or to Drive.</li></ol></div>
-  <div><h3>On iPhone</h3><ol><li>Open the chat and tap the name at the top.</li><li>Scroll down and tap <b>Export Chat</b>.</li><li>Choose <b>Attach Media</b> if you want photos.</li><li>Tap <b>Save to Files</b>.</li></ol></div>
+  <div><h3>On iPhone</h3><ol><li>Open the chat and tap the name at the top.</li><li>Scroll down and tap <b>Export Chat</b>.</li><li>Choose to include media if you want photos.</li><li>Tap <b>Save to Files</b>.</li></ol></div>
   <p className="note"><b>No export button?</b> Someone in the chat may have turned on Advanced Chat Privacy, which blocks exports. Ask them to turn it off.</p>
 </div>;
 
@@ -176,31 +197,6 @@ export const Contact = () => <><Top small /><main className="read">
   <p>Email <a href={`mailto:${OFFER.contact}`}>{OFFER.contact}</a>. We reply within two working days.</p>
   <p>For a payment, include the email and the receipt number from your receipt.</p>
   <p className="hint">Please never send us your chat, screenshots of it, or your card details. We never need them.</p>
-</main><Foot /></>;
-
-export const PrintIt = () => <><Top small /><main className="read">
-  <h1>How to print your book</h1>
-  <p>Your PDF has A5 pages, about 15 by 21 cm, with the cover first. Any print shop that prints in colour can make it. Ask for a quote first: prices vary a lot between shops and bindings.</p>
-  <h2>What to ask for</h2>
-  <ul>
-    <li><b>Size:</b> A5 (148 × 210 mm), printed at actual size, not “fit to page”.</li>
-    <li><b>Colour</b>, on <b>both sides</b> of the paper. The empty pages in the PDF are there on purpose, so the left and right pages come out right.</li>
-    <li><b>Paper:</b> 100 to 130 gsm for the pages. Matt paper is easy to read; coated paper makes photos brighter.</li>
-    <li><b>Cover:</b> the first page, on thick card (250 to 300 gsm), one side only.</li>
-  </ul>
-  <h2>Choosing a binding</h2>
-  <ul>
-    <li><b>Spiral:</b> the cheapest and quickest. Opens flat.</li>
-    <li><b>Soft cover</b> (perfect binding): looks like a paperback. Best with about 40 pages or more.</li>
-    <li><b>Hard cover:</b> the nicest gift. Shops that bind college projects and theses often do it.</li>
-  </ul>
-  <h2>Before you print it all</h2>
-  <ul>
-    <li>Print one page with a photo first, to check the colours and the size.</li>
-    <li>Shop staff will see the pages. Take out anything private in the preview before you make the PDF.</li>
-    <li>Ask the shop to delete the file from their computer afterwards, or copy it from a pen drive you keep.</li>
-  </ul>
-  <p><a className="go" href="/make">Make your book</a></p>
 </main><Foot /></>;
 
 export const Missing = () => <><Top small /><main className="read"><h1>This page does not exist</h1><p>The address may have a typing mistake, or the page has moved.</p><p><a className="go" href="/">Go to the first page</a></p></main><Foot /></>;

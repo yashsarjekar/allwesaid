@@ -24,6 +24,7 @@ class Settings:
     dodo_webhook_secret: str = field(default_factory=lambda: os.environ.get("DODO_WEBHOOK_SECRET", ""))
     # Set to 1 only behind a host such as Railway that writes the visitor's address in X-Real-IP.
     trust_proxy: bool = field(default_factory=lambda: os.environ.get("TRUST_PROXY") == "1")
+    search_open: bool = field(default_factory=lambda: os.environ.get("SEARCH") == "open")  # let search engines list the site
 
     # "pdf": sell the book as a file, worldwide. "print": the printed book in India, kept for later.
     sell: str = OFFER["sell"]

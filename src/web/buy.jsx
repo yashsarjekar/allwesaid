@@ -82,7 +82,7 @@ export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
           <p>Paid once, for this chat. {india ? <>Not in India? <button className="text" onClick={() => setIndia(false)}>See the price in dollars</button></> : <>In India? <button className="text" onClick={() => setIndia(true)}>See the price in rupees</button></>}</p>
           <ul className="ticks">
             <li>The whole book as one PDF, without the “Preview” writing</li>
-            <li>Ready to print: A5 pages, cover first. <a href="/print-it" target="_blank">How to print it at a shop</a></li>
+            <li>Ready to print: A5 pages, cover first. <a href="/print-whatsapp-chat#shop" target="_blank">How to print it at a shop</a></li>
             <li>Change the dates or take messages out later and download again, free, whenever you open this same chat file</li>
           </ul>
           {problem && <p className="bad" role="alert">{problem}</p>}
@@ -101,7 +101,7 @@ export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
           {making && <div className="doing" role="status"><p>Making your PDF…</p><progress value={making.part} max="1" /><small>A long book can take a minute. Please keep this page open.</small></div>}
           {!making && !file && <button className="go full" onClick={make}>Make my PDF</button>}
           {file && <><a className="go full" href={file.url} download={file.name}>Save the PDF ({num(Math.max(1, Math.round(file.mb)))} MB)</a>
-            <p>Next: <a href="/print-it">print it at a shop near you</a>, or keep it safe on your phone and computer. Changed something? <button className="text" onClick={() => setFile(null)}>Make it again</button></p></>}
+            <p>Next: <a href="/print-whatsapp-chat#shop">print it at a shop near you</a>, or keep it safe on your phone and computer. Changed something? <button className="text" onClick={() => setFile(null)}>Make it again</button></p></>}
         </>}
       </div>
       <aside><h2>{book.title}</h2><dl><dt>Pages</dt><dd>{num(book.pages)}</dd><dt>Messages</dt><dd>{num(book.messages)}</dd>{book.photos > 0 && <><dt>Photos</dt><dd>{num(book.photos)}</dd></>}<dt>Size</dt><dd>A5, 15 × 21 cm</dd>{!free && <><dt className="sum">Price</dt><dd className="sum">{price}</dd></>}</dl>

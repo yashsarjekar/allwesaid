@@ -102,6 +102,18 @@ aside { background: var(--card); border-radius: 22px; padding: 22px; } aside h2 
 .good { background: #e3f4e4; border-radius: 12px; padding: 12px 15px; font-weight: 600; }
 .make.get { max-width: 980px; }
 
+/* the guides */
+.hero h1 .kicker { display: block; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--sun); margin-bottom: -2px; }
+.guide h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.12; margin: 8px 0 16px; }
+.crumbs { font-size: 14.5px; color: var(--soft); } .crumbs a { color: var(--soft); }
+.short { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--sun); border-radius: 12px; padding: 14px 16px; }
+.guide h3 { font-size: 18px; margin: 22px 0 6px; } .guide figure.pic { margin: 26px auto; max-width: 340px; } .guide .pic img { width: 100%; height: auto; display: block; background: #fff; border-radius: 3px; box-shadow: 0 1px 2px #2c1a4026, 0 14px 30px #2c1a4022; } .guide figcaption { text-align: center; color: var(--soft); font-size: 14px; margin-top: 8px; }
+.numbered { padding-left: 1.3em; } .numbered li { margin: 10px 0; padding-left: 4px; }
+.table { overflow-x: auto; } .guide table { border-collapse: collapse; width: 100%; font-size: 15.5px; } .guide th, .guide td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); } .guide th { font-weight: 700; }
+.source { font-size: 14.5px; color: var(--soft); }
+.cta { margin: 40px 0 10px; background: var(--ink); color: #fff; border-radius: 20px; padding: 22px 22px 8px; } .cta h2 { margin-top: 0 !important; color: #fff; } .cta p { color: #f1eaf6; } .cta .act { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .cta .plain { color: #fff; border-color: #fff; text-decoration: none; display: inline-block; }
+.others ul, .guides { list-style: none; padding: 0; display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .others a, .guides a { display: inline-block; padding: 8px 0; font-weight: 600; }
+
 @media (max-width: 800px) {
   .top nav { display: none; } .heroin { display: flex; flex-direction: column; padding-top: 10px; padding-bottom: 50px; } .hero h1 { align-self: stretch; } .stage { order: 3; margin: 44px 0 0; } .book { width: min(240px, 62%); } .act .go { width: 100%; }
   .steps { grid-template-columns: 1fr; gap: 24px; } .price, .two, .orderbox { grid-template-columns: 1fr; } main > section { padding-top: 58px; } .orderbox { gap: 28px; }
