@@ -2,6 +2,6 @@
   "name": "All We Said", "site": "https://allwesaid.com",
   "sell": "pdf",
   "pdf": { "inr": 299, "usd": 9, "best": 120 },
-  "contact": "hello@allwesaid.com",
+  "contact": "helloallwesaid@gmail.com",
   "print": { "price": 1599, "least": 80, "most": 120 }
 }

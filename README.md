@@ -38,7 +38,7 @@ Sales are kept in `data/`. Payment uses a stand-in page until you add Dodo test 
 
 Never put these in a file that is shared or uploaded.
 
-The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`) are in `offer.json`. The website and the server both read it, so rebuild after a change. The domain is **allwesaid.com** (bought 20 December 2026). **`contact` does not work yet**: set up email for `hello@allwesaid.com` before launch. `site` is the address used in canonical tags, share previews and `sitemap.xml`.
+The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`) are in `offer.json`. The website and the server both read it, so rebuild after a change. The domain is **allwesaid.com** (bought 20 December 2026). The contact email is **helloallwesaid@gmail.com**. `site` is the address used in canonical tags, share previews and `sitemap.xml`.
 
 ## Search
 
