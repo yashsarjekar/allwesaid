@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Test payment</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e6ec;color:#231a2c;font:17px/1.5 system-ui,sans-serif}
+main{width:min(400px,calc(100% - 32px));background:#fff;border-radius:18px;padding:26px;box-sizing:border-box}
+b.t{display:inline-block;background:#ffd27a;border-radius:6px;padding:3px 10px;font-size:14px}h1{font-size:34px;margin:16px 0 0}p{margin:4px 0 20px;color:#5f5469}
+button{display:block;width:100%;min-height:52px;margin:10px 0 0;border-radius:12px;border:1.5px solid #4a2c63;background:#4a2c63;color:#fff;font:600 17px system-ui;cursor:pointer}button.no{background:#fff;color:#4a2c63}button:disabled{opacity:.5}
+button:focus-visible{outline:3px solid #f0a63a;outline-offset:2px}
+</style></head><body><main>
+<b class="t">Test payment</b><h1>₹{{price}}</h1><p>Order {{id}}. This page stands in for Razorpay. No money will be taken and no card is needed.</p>
+<form method="post" action="/pay/test/{{link}}/pay"><button {{off}}>Pretend to pay</button></form>
+<form method="post" action="/pay/test/{{link}}/fail"><button class="no">Stop without paying</button></form>
+</main></body></html>

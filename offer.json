@@ -1,0 +1,7 @@
+{
+  "name": "All We Said",
+  "sell": "pdf",
+  "pdf": { "inr": 299, "usd": 9, "best": 120 },
+  "contact": "hello@allwesaid.in",
+  "print": { "price": 1599, "least": 80, "most": 120 }
+}
