@@ -193,3 +193,13 @@ def test_only_test_keys():
     for bad in ({"dodo_key": "dodo_live_x", "dodo_product": "p"}, {"dodo_key": "dodo_test_x"}, {"dodo_webhook_secret": "plain"}, {"sell": "both"}):
         with pytest.raises(SystemExit):
             Settings(**{"razorpay_id": "", "razorpay_secret": "", "admin_password": "", "dodo_key": "", "dodo_product": "", "dodo_webhook_secret": ""} | bad).check()
+
+
+def test_www_is_sent_to_the_main_address(tmp_path):
+    s = Settings(sell="pdf", data=tmp_path, site=tmp_path, base_url="http://testserver", dodo_key="", dodo_product="", dodo_webhook_secret="")
+    with TestClient(make_app(s), follow_redirects=False) as c:
+        r = c.get("/make?a=1&b=2", headers={"host": "WWW.allwesaid.com"})
+        assert (r.status_code, r.headers["location"]) == (308, "https://allwesaid.com/make?a=1&b=2")
+        assert c.get("//evil.example/x", headers={"host": "www.allwesaid.com"}).headers["location"].startswith("https://allwesaid.com/")
+        for host in ("allwesaid.com", "healthcheck.railway.app", "www.allwesaid.com.evil.example"):
+            assert c.get("/healthz", headers={"host": host}).status_code == 200

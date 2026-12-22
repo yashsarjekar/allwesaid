@@ -80,10 +80,11 @@ Unpaid checkouts are erased after 24 hours, after asking Dodo once more.
 
 The server erases unpaid orders after 24 hours. It erases book files 7 days after delivery, or 45 days after sending at the latest. Copies on your Mac and at Pothi are yours to erase.
 
-## Put it on Railway (not done, and not tested)
+## Put it on Railway (not done yet)
 
-- Build the site first. `public/fonts`, `public/emoji.json` and `public/example-chat.zip` must be there when it builds.
-- Start command: `uvicorn server.main:app --host 0.0.0.0 --port $PORT --no-access-log`
+- Railway finds the `Dockerfile` and builds from it. It makes the fonts and pages itself, so leave the build and start commands empty.
+- Set the health check path to `/healthz`.
+- `www.allwesaid.com` is sent on to `allwesaid.com` by the server. Add both addresses in Railway.
 - Add Railway's PostgreSQL to the project and set the app's `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`. Use the private address, not the public one.
 - Turn on backups for the database. Erased rows stay in a backup until that backup expires.
 - Only with `"sell": "print"`: add a volume and point `DATA_DIR` at it, or the book files disappear when the app restarts.

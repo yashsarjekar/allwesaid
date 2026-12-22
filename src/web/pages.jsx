@@ -153,6 +153,8 @@ export const Privacy = () => <><Top small /><main className="read">
     <li><b>Plain totals</b> of visits, chats opened, books previewed, payments and PDFs made. No names, and nothing from your chat.</li>
   </ul>
   <p>Unpaid payment attempts are erased after about 24 hours.</p>
+  <h2>Where it is kept</h2>
+  <p>The website and these records run on Railway, a hosting company, on computers in Singapore. Like any web host, it handles your internet address when you visit. We use that address only to stop too many repeated requests. It stays in the server’s memory and is never saved with your payment.</p>
   <h2>The payment company</h2>
   <p>Payments are handled by Dodo Payments, which sells the book on our behalf. It receives your email, your country and your card or UPI details, and keeps them under its own privacy policy. We do not see your card details.</p>
   <h2>The other person in the chat</h2>

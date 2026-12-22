@@ -40,6 +40,7 @@ MOVED = {"/print-it": "/print-whatsapp-chat"}  # old addresses, sent on for good
 SELLING = {"pdf": {"/paid": "paid.html"}, "print": {"/order": "order.html"}}
 BOOK = r"[0-9a-f]{64}"
 LOOSE = ("emoji.json", "icon.svg", "example-chat.zip", "sitemap.xml")
+WWW = "www." + OFFER["site"].removeprefix("https://")
 EVENTS = Literal["visit", "chat_opened", "book_read", "order_started", "downloaded", "example_downloaded"]
 
 
@@ -208,7 +209,11 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
 
     @app.middleware("http")
     async def headers(request, call_next):
-        r = await call_next(request)
+        if request.headers.get("host", "").lower().split(":")[0] == WWW:  # one address for the site, so people and search engines see one
+            query = f"?{request.url.query}" if request.url.query else ""
+            r = RedirectResponse(OFFER["site"] + request.url.path + query, 308)
+        else:
+            r = await call_next(request)
         h = r.headers
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"

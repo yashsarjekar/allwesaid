@@ -1,0 +1,14 @@
+.git
+node_modules
+dist
+samples
+compare
+data
+.venv
+.env
+**/__pycache__
+.pytest_cache
+*.log
+.DS_Store
+public/fonts
+public/emoji.json
