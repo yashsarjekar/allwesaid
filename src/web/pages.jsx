@@ -88,7 +88,7 @@ export const Home = () => <>
     <section id="price" className="price" aria-labelledby="priceh">
       <div><h2 id="priceh">One chat, one price</h2><p className="big">{rupees(OFFER.pdf.inr)}</p><p>In India. ${OFFER.pdf.usd} everywhere else. No subscription, no account.</p><a className="go" href="/make">Make your book</a></div>
       <ul>
-        <li>The whole book as one PDF, cover first</li>
+        <li>The whole book as one PDF, with the cover in one of four colours</li>
         <li>A5 pages, about 15 by 21 cm, ready for any print shop</li>
         <li>Photos from the chat, next to the words that came with them</li>
         <li>Hindi, Marathi, English and emoji</li>

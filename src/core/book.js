@@ -1,4 +1,6 @@
 // Lays the chat out as book pages. Gives back one page at a time, so big chats stay light.
+import { COVERS, FIRST_COVER } from './covers.js';
+
 export const PAGE = { width: 419.53, height: 595.28, inner: 50, outer: 38, top: 58, bottom: 54 };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -6,10 +8,12 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 export const STYLE = {
   ink: hex('#2b2622'), soft: hex('#8c8177'), accent: hex('#a8452e'), line: hex('#d9cfc4'),
-  cover: hex('#a8452e'), coverInk: hex('#fdf4e6'), coverSoft: hex('#eec3a9'), coverShape: hex('#b9573d'),
+  coverInk: hex('#fdf4e6'),
   mine: hex('#f7e1d3'), theirs: hex('#eceee6'),
   names: ['#a8452e', '#3f6b5c', '#7a5195', '#b0741a', '#2f6690', '#8c3b60'].map(hex),
 };
+/** The colours of one cover. A name we do not know gets the first one. */
+const paints = (color) => { const c = Object.hasOwn(COVERS, color ?? '') ? COVERS[color] : COVERS[FIRST_COVER]; return { cover: hex(c.ground), coverShape: hex(c.shape), coverSoft: hex(c.soft), coverInk: STYLE.coverInk }; };
 const SIZE = 9.6, LEAD = 14.6, PADX = 9, PADY = 6.2, SKIP = 24;
 const LABEL = { video: 'Video', audio: 'Voice message', sticker: 'Sticker', gif: 'GIF', document: 'Document', contact: 'Contact card', media: 'Photo or video not in the export', photo: 'Photo not in the export', deleted: 'This message was deleted' };
 const dayKey = (m) => m.y * 10000 + m.m * 100 + m.d;
@@ -22,7 +26,7 @@ const clock = (m) => `${m.h % 12 || 12}:${String(m.min).padStart(2, '0')} ${m.h 
  * @param type   the Type text engine
  * @param photo  async (fileName) => {id, w, h} or null when the file is missing
  * @param opts   me, title, dedication, onMessage; print: leave out the cover, which printers want as its own file;
- *               outOf: how many messages the whole chat has, when only some were chosen
+ *               outOf: how many messages the whole chat has, when only some were chosen; color: a name from COVERS
  */
 export async function* bookPages(chat, type, photo, opts = {}) {
   const S = STYLE, people = chat.people.map((p) => p.name);
@@ -31,7 +35,7 @@ export async function* bookPages(chat, type, photo, opts = {}) {
   const title = opts.title ?? bookTitle(chat);
   const stats = { messages: 0, photos: 0, photosMissing: 0, pages: 0, days: new Set(), emoji: new Map() };
 
-  if (!opts.print) { yield cover(type, title, first, last); yield { items: [], kind: 'blank' }; }
+  if (!opts.print) { yield cover(type, title, first, last, opts.color); yield { items: [], kind: 'blank' }; }
   yield dedication(type, title, opts.dedication, chat.messages.length, first, last, opts.outOf);
   yield { items: [], kind: 'blank' };
 
@@ -172,13 +176,14 @@ function line(type, items, s, x, y, size, c, align = 'left', style = '') {
 function fit(type, s, most, max, style) { const w = textWidth(type, s, 1, style); return Math.min(most, max / w); }
 const span = (a, b) => { const A = `${MONTHS[a.m - 1]} ${a.y}`, B = `${MONTHS[b.m - 1]} ${b.y}`; return A === B ? A : `${A} to ${B}`; };
 
-function cover(type, title, a, b) {
-  return { items: [{ t: 'box', x: 0, y: 0, w: PAGE.width, h: PAGE.height, c: STYLE.cover }, ...front(type, title, a, b)], kind: 'cover' };
+function cover(type, title, a, b, color) {
+  const S = paints(color);
+  return { items: [{ t: 'box', x: 0, y: 0, w: PAGE.width, h: PAGE.height, c: S.cover }, ...front(type, title, a, b, S)], kind: 'cover' };
 }
 
 /** The front cover's artwork. `reach` is how far the first shape carries on to the left, around the spine. */
-function front(type, title, a, b, reach = 60) {
-  const S = STYLE, H = PAGE.height, items = [];
+function front(type, title, a, b, S, reach = 60) {
+  const H = PAGE.height, items = [];
   // Two large speech shapes: one speaking, one answering.
   items.push({ t: 'box', x: -reach, y: 74, w: 270 + reach, h: 190, c: S.coverShape, r: [46, 46, 46, 6] });
   items.push({ t: 'box', x: 168, y: 216, w: 420, h: 168, c: S.coverInk, r: [46, 0, 0, 46] });
@@ -208,11 +213,11 @@ export function coverSize(pages, binding = 'hard') {
 }
 
 /** One flat sheet: back cover, spine, front cover, and the edge that is folded in or cut off. */
-export function wrapCover(chat, type, pages, { title = bookTitle(chat), binding = 'hard', outOf = 0 } = {}) {
-  const S = STYLE, c = coverSize(pages, binding), a = chat.messages[0], b = chat.messages.at(-1);
+export function wrapCover(chat, type, pages, { title = bookTitle(chat), binding = 'hard', outOf = 0, color } = {}) {
+  const S = paints(color), c = coverSize(pages, binding), a = chat.messages[0], b = chat.messages.at(-1);
   const frontX = c.edge + c.w + c.spine + (c.w - PAGE.width) / 2, topY = c.edge + (c.h - PAGE.height) / 2;
   const items = [{ t: 'box', x: 0, y: 0, w: c.width, h: c.height, c: S.cover }];
-  for (const it of front(type, title, a, b, (c.w - PAGE.width) / 2 + c.spine + 104)) items.push({ ...it, x: it.x + frontX, y: it.y + topY });
+  for (const it of front(type, title, a, b, S, (c.w - PAGE.width) / 2 + c.spine + 104)) items.push({ ...it, x: it.x + frontX, y: it.y + topY });
   // Below the shape that wraps around the spine, so the letters sit on one plain colour.
   if (c.spine >= 14) {
     const size = fit(type, title, Math.min(12, c.spine * 0.48), PAGE.height - 296 - 40), words = []; line(type, words, title, 0, 0, size, S.coverInk);

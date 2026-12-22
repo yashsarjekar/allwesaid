@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parseChat } from '../src/core/parse.js';
 import { Type } from '../src/core/type.js';
 import { Pdf } from '../src/core/pdf.js';
-import { PAGE, bookPages } from '../src/core/book.js';
+import { PAGE, bookPages, wrapCover } from '../src/core/book.js';
+import { COVERS } from '../src/core/covers.js';
 
 let type;
 beforeAll(() => {
@@ -78,5 +79,24 @@ describe('the book', () => {
     const rows = s.slice(x).split('\n').slice(3).filter((l) => / 00000 n/.test(l));
     expect(rows.length).toBeGreaterThan(10);
     rows.forEach((l, i) => expect(s.slice(+l.slice(0, 10), +l.slice(0, 10) + 12)).toContain(`${i + 1} 0 obj`));
+  });
+});
+
+describe('cover colours', () => {
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const light = (h) => { const [r, g, b] = hex(h).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const front = async (color) => (await bookPages(chatOf(['Hello', 'Hi']), type, async () => null, { color }).next()).value;
+  it('paints the PDF cover and the previewed cover in the chosen colour', async () => {
+    for (const [name, c] of Object.entries(COVERS)) {
+      expect((await front(name)).items[0].c).toEqual(hex(c.ground));
+      expect(wrapCover(chatOf(['Hello', 'Hi']), type, 20, { color: name }).items[0].c).toEqual(hex(c.ground));
+    }
+  });
+  it('uses the first colour when the name is missing or unknown', async () => {
+    for (const name of [undefined, 'nope', 'constructor']) expect((await front(name)).items[0].c).toEqual(hex(COVERS.clay.ground));
+  });
+  it('keeps the letters readable', () => {
+    for (const c of Object.values(COVERS)) { expect(contrast(c.ground, '#fdf4e6')).toBeGreaterThan(4.5); expect(contrast(c.shape, '#fdf4e6')).toBeGreaterThan(3); expect(contrast(c.soft, c.shape)).toBeGreaterThan(3); }
   });
 });

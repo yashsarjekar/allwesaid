@@ -1,5 +1,5 @@
 // Talks to the worker that does the heavy work. Each request gets its own answer.
-const ENDS = { file: 'read', guess: 'guess', choose: 'book', layOut: 'book', paint: 'page', make: 'done', fingerprint: 'fingerprint' };
+const ENDS = { file: 'read', guess: 'guess', choose: 'book', layOut: 'book', recolor: 'recolor', paint: 'page', make: 'done', fingerprint: 'fingerprint' };
 
 export class Engine {
   constructor() { this.waiting = new Map(); this.n = 0; }

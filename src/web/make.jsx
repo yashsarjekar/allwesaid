@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { COVERS, FIRST_COVER } from '../core/covers.js';
 import { Engine } from './engine.js';
 import { ExportHelp, Top } from './pages.jsx';
 import { Buy, alreadyPaid } from './buy.jsx';
@@ -12,7 +13,7 @@ export function Make() {
   const engine = useRef(null), [wanted, showStep] = useState('open'), [busy, setBusy] = useState(null), [problem, setProblem] = useState('');
   const [chat, setChat] = useState(null), [book, setBook] = useState(null), [example, setExample] = useState(false), [out, setOut] = useState([]);
   const [pick, setPick] = useState({ from: '', to: '', what: 'best', me: '' }), heading = useRef(null), leaving = useRef(false);
-  const [id, setId] = useState(null), [paid, setPaid] = useState(false);
+  const [id, setId] = useState(null), [paid, setPaid] = useState(false), [color, setColor] = useState(FIRST_COVER);
 
   // The forward button can ask for a step that has nothing to show any more.
   const step = !chat ? 'open' : !book && (wanted === 'read' || wanted === 'get') ? 'choose' : wanted;
@@ -22,7 +23,7 @@ export function Make() {
 
   const open = useCallback(async (file, isExample = false) => {
     const e = engine.current ??= new Engine();
-    setProblem(''); setBusy('Opening your chat'); setBook(null); setOut([]); setId(null); setPaid(false);
+    setProblem(''); setBusy('Opening your chat'); setBook(null); setOut([]); setId(null); setPaid(false); setColor(FIRST_COVER);
     try {
       const c = await e.open(file);
       setChat(c); setExample(isExample); setPick({ from: c.first, to: c.last, what: 'best', me: c.people[1] ?? c.people[0] }); setStep('choose');
@@ -61,6 +62,10 @@ export function Make() {
     setProblem('');
     try { const r = await engine.current.ask('layOut', { without }); setOut(without); setBook(r.book); } catch (e) { setProblem(e.message); }
   };
+  const paintCover = async (to) => {
+    setProblem('');
+    try { await engine.current.ask('recolor', { color: to }); setColor(to); } catch (e) { setProblem(e.message); }
+  };
 
   const at = STEPS.findIndex(([k]) => k === step);
   return <>
@@ -70,7 +75,7 @@ export function Make() {
       <div aria-live="polite" className="sr">{busy}</div>
       {step === 'open' && <Open {...{ busy, problem, open, openExample }} />}
       {step === 'choose' && <Choose {...{ heading, chat, pick, setPick, engine, busy, problem, makeBook, example }} />}
-      {step === 'read' && <Read {...{ heading, book, engine, out, takeOut, problem, example }} mark={example || paid ? '' : MARK} paid={paid} next={() => setStep('get')} back={() => setStep('choose')} />}
+      {step === 'read' && <Read {...{ heading, book, engine, out, takeOut, problem, example, color, paintCover }} mark={example || paid ? '' : MARK} paid={paid} next={() => setStep('get')} back={() => setStep('choose')} />}
       {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaid }} />}
     </main>
   </>;
@@ -118,7 +123,7 @@ function Choose({ heading, chat, pick, setPick, engine, busy, problem, makeBook,
   </>;
 }
 
-function Read({ heading, book, engine, out, takeOut, problem, next, example, mark, paid }) {
+function Read({ heading, book, engine, out, takeOut, problem, next, example, mark, paid, color, paintCover }) {
   const [chosen, setChosen] = useState(null), [working, setWorking] = useState(false), box = useRef(null);
   useEffect(() => { if (chosen) box.current?.showModal(); else box.current?.close(); }, [chosen]);
   const change = async (list) => { setChosen(null); setWorking(true); await takeOut(list); setWorking(false); };
@@ -133,7 +138,11 @@ function Read({ heading, book, engine, out, takeOut, problem, next, example, mar
       {problem && <p className="bad" role="alert">{problem}</p>}
     </div>
     <div className="pages" aria-busy={working}>
-      <Page {...{ engine, book, mark }} page={-1} label="Front cover" />
+      <fieldset className="colors" disabled={working}>
+        <legend>Cover colour</legend>
+        {Object.entries(COVERS).map(([k, c]) => <label key={k}><input type="radio" name="color" value={k} checked={color === k} onChange={() => paintCover(k)} /><i style={{ background: c.ground }} aria-hidden="true" />{c.name}</label>)}
+      </fieldset>
+      <Page {...{ engine, book, mark, color }} page={-1} label="Front cover" />
       {book.kinds.map((kind, i) => kind === 'blank' && i > 1 ? null : <Page key={i} {...{ engine, book, mark }} page={i} blank={kind === 'blank'} label={kind === 'chat' ? `Page ${i - 1}` : kind === 'title' ? 'Title page' : kind === 'blank' ? 'Empty page' : 'Last page'} onChoose={setChosen} />)}
     </div>
     <dialog ref={box} onClose={() => setChosen(null)} aria-labelledby="takeout">{chosen && <>
@@ -150,7 +159,7 @@ function Read({ heading, book, engine, out, takeOut, problem, next, example, mar
 }
 
 /** One page. It is drawn only while it is near the screen, so a long book does not fill the phone's memory. */
-function Page({ engine, book, page, label, blank, onChoose, mark }) {
+function Page({ engine, book, page, label, blank, onChoose, mark, color }) {
   const hold = useRef(null), canvas = useRef(null), [near, setNear] = useState(false), [drawn, setDrawn] = useState(false);
   useEffect(() => { const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '90% 0px' }); o.observe(hold.current); return () => o.disconnect(); }, []);
   useEffect(() => {
@@ -161,7 +170,7 @@ function Page({ engine, book, page, label, blank, onChoose, mark }) {
       el.width = image.width; el.height = image.height; el.getContext('bitmaprenderer').transferFromImageBitmap(image); setDrawn(true);
     }, () => {});
     return () => { on = false; };
-  }, [near, book, page, blank, engine, mark]);
+  }, [near, book, page, blank, engine, mark, color]);
   useEffect(() => { if (!near && drawn) { canvas.current.width = canvas.current.height = 1; setDrawn(false); } }, [near, drawn]);
   const spots = book.spots[page] ?? [];
   return <figure className={`page ${page < 0 ? 'front' : ''}`}><div ref={hold} className={drawn || blank ? 'sheet' : 'sheet wait'}>

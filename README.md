@@ -125,6 +125,7 @@ On the phone, open `http://` followed by that address and `:4180`. While it runs
 | `src/core/type.js` | Joins letters (HarfBuzz) and breaks lines |
 | `src/core/choose.js` | Date range, page estimate and best moments |
 | `src/core/book.js` | Page layout, design and the wraparound cover |
+| `src/core/covers.js` | The four cover colours. Add one here and it appears in the picker |
 | `src/core/ink.js` | Turns screen colours into printing inks |
 | `src/core/pdf.js` | Writes the PDF |
 | `src/core/worker.js` | Runs all of it in the background |

@@ -38,7 +38,7 @@ async function shrink(data) {
 }
 
 const OTHER_PAGES = 3; // two pages at the front and one at the end hold no messages
-let open = null; // the chat being worked on: {src, chat, tall, made, picked, me, book}
+let open = null; // the chat being worked on: {src, chat, tall, made, picked, me, color, book}
 
 /** Photos made ready once, then reused, because best moments lays the book out more than once. */
 async function preparePhoto(name) {
@@ -77,10 +77,16 @@ async function layOut({ without }, say) {
   const chat = only(open.chat, kept), pages = [], size = async (name) => { const j = await preparePhoto(name); return j && { w: j.w, h: j.h, name }; };
   const it = bookPages(chat, type, size, { print: true, outOf, me: open.me, onMessage: tick(say, kept.length) }); let r;
   while (!(r = await it.next()).done) { pages.push(r.value); await say.breathe(); }
-  const wrap = wrapCover(chat, type, r.value.total, { outOf });
+  const wrap = wrapCover(chat, type, r.value.total, { outOf, color: open.color });
   open.book = { chat, kept, pages, wrap, total: r.value.total };
   const spots = pages.map((p) => (p.spots ?? []).map((s) => ({ id: kept[s.n], y: s.y / PAGE.height, h: s.h / PAGE.height, from: chat.messages[s.n].from, text: snippet(chat.messages[s.n]) })));
   say({ step: 'book', book: { pages: r.value.total, messages: kept.length, outOf, photos: r.value.photos, photosMissing: r.value.photosMissing, title: bookTitle(chat), spots, kinds: pages.map((p) => p.kind), cannotPrint: [...type.missing.keys()].slice(0, 30) } });
+}
+/** Changes the cover's colour. Only the cover is drawn again, so it is quick for a long book too. */
+async function recolor({ color }, say) {
+  const type = await load(), b = open.book;
+  open.color = color; b.wrap = wrapCover(b.chat, type, b.total, { outOf: open.chat.messages.length, color });
+  say({ step: 'recolor' });
 }
 const snippet = (m) => (m.text ? m.text.slice(0, 160) : m.kind === 'photo' ? 'Photo' : m.kind);
 
@@ -123,7 +129,7 @@ async function make({ print = '' }, say) {
   const type = await load(), { chat, kept } = open.book, outOf = open.chat.messages.length, title = bookTitle(chat);
   const pdf = new Pdf({ ...PAGE, title, print: !!print }), done = [];
   const photo = async (name) => { const jpg = await preparePhoto(name); return jpg ? pdf.jpeg(jpg) : null; };
-  const it = bookPages(chat, type, photo, { print: !!print, outOf, me: open.me, onMessage: tick(say, kept.length) }); let r;
+  const it = bookPages(chat, type, photo, { print: !!print, outOf, me: open.me, color: open.color, onMessage: tick(say, kept.length) }); let r;
   while (!(r = await it.next()).done) {
     pdf.page(r.value.items, type);
     // Finished pages go into a Blob, which browsers can keep out of memory.
@@ -132,7 +138,7 @@ async function make({ print = '' }, say) {
   }
   const files = { inside: new Blob([...done, ...pdf.finish(type)], { type: 'application/pdf' }) };
   if (print) {
-    const c = wrapCover(chat, type, r.value.total, { binding: print, outOf, title }), sheet = new Pdf({ width: c.width, height: c.height, title: `${title}, cover`, print: true });
+    const c = wrapCover(chat, type, r.value.total, { binding: print, outOf, title, color: open.color }), sheet = new Pdf({ width: c.width, height: c.height, title: `${title}, cover`, print: true });
     sheet.page(c.items, type); files.cover = new Blob(sheet.finish(type), { type: 'application/pdf' });
   }
   say({ step: 'done', files, pages: r.value.total });
@@ -141,7 +147,7 @@ async function make({ print = '' }, say) {
 const tick = (say, total) => { let n = 0; say.n = () => ({ step: 'making', n, total }); return () => n++; };
 
 // Jobs run one at a time, in the order they were asked for. Pages being drawn go first, so reading stays smooth.
-const jobs = { file: read, guess, choose, layOut, paint, make, fingerprint }, waiting = []; let busy = false;
+const jobs = { file: read, guess, choose, layOut, recolor, paint, make, fingerprint }, waiting = []; let busy = false;
 async function next() {
   if (busy) return; busy = true;
   while (waiting.length) {
