@@ -7,9 +7,9 @@
     "assets": "node scripts/build-assets.mjs",
     "dev": "vite",
     "build": "node scripts/build-site.mjs",
-    "serve": ".venv/bin/python -m uvicorn server.main:app --port 4180 --no-access-log",
+    "serve": "DATABASE_URL=${DATABASE_URL:-postgresql://localhost/allwesaid} .venv/bin/python -m uvicorn server.main:app --port 4180 --no-access-log",
     "site": "npm run build && npm run serve",
-    "phone": "npm run build && .venv/bin/python -m uvicorn server.main:app --host 0.0.0.0 --port 4180 --no-access-log",
+    "phone": "npm run build && DATABASE_URL=${DATABASE_URL:-postgresql://localhost/allwesaid} .venv/bin/python -m uvicorn server.main:app --host 0.0.0.0 --port 4180 --no-access-log",
     "test": "vitest run && .venv/bin/python -m pytest -q"
   },
   "dependencies": {

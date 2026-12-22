@@ -6,14 +6,17 @@ Turns an exported WhatsApp chat into a book. The buyer makes, reads and download
 
 ## Set up
 
-Needs Node 22 or newer and Python 3.13.
+Needs Node 22 or newer, Python 3.13 and PostgreSQL 14 or newer (`brew install postgresql`).
 
     npm install
     npm run assets                  # copies fonts and converts the emoji
     node scripts/make-example.mjs   # writes the made-up chat visitors can try
     python3 -m venv .venv
     .venv/bin/pip install -r requirements-mac.txt
+    createdb allwesaid              # once: an empty database; the server makes the tables
     npm test
+
+The tests start a temporary PostgreSQL of their own and delete it afterwards. They never touch your databases.
 
 ## Run the site
 
@@ -22,10 +25,11 @@ Needs Node 22 or newer and Python 3.13.
 - Site: http://127.0.0.1:4180
 - Your orders: http://127.0.0.1:4180/admin (any user name, with the password you chose). Without a password this page does not exist.
 
-Sales are kept in `data/`. Payment uses a stand-in page until you add Dodo test keys.
+Sales and totals are kept in PostgreSQL. `npm run site` uses the database `allwesaid` on this Mac unless `DATABASE_URL` says otherwise. An older `data/orders.db` is from the SQLite version and is no longer read. Payment uses a stand-in page until you add Dodo test keys.
 
 | Setting | What it does |
 |---|---|
+| `DATABASE_URL` | The PostgreSQL address. The server does not start without it. It holds a password, so treat it like one |
 | `ADMIN_PASSWORD` | Opens `/admin`. At least 12 characters |
 | `DODO_API_KEY` | Test key only, starting with `dodo_test_` |
 | `DODO_PRODUCT_ID` | The product you made in Dodo (below) |
@@ -33,7 +37,7 @@ Sales are kept in `data/`. Payment uses a stand-in page until you add Dodo test 
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Printed books only. Test keys starting with `rzp_test_` |
 | `SEARCH` | `open` lets search engines list the site. Leave it unset until launch: the server then answers `Disallow: /` and `X-Robots-Tag: noindex` |
 | `BASE_URL` | The site's own address. Razorpay sends the buyer back here |
-| `DATA_DIR` | Where orders are kept |
+| `DATA_DIR` | Printed books only: where the files of each order are kept |
 | `TRUST_PROXY` | `1` only on a host that writes the visitor's address in `X-Real-IP` |
 
 Never put these in a file that is shared or uploaded.
@@ -80,10 +84,12 @@ The server erases unpaid orders after 24 hours. It erases book files 7 days afte
 
 - Build the site first. `public/fonts`, `public/emoji.json` and `public/example-chat.zip` must be there when it builds.
 - Start command: `uvicorn server.main:app --host 0.0.0.0 --port $PORT --no-access-log`
-- Add a volume and point `DATA_DIR` at it, or every order disappears when the app restarts.
+- Add Railway's PostgreSQL to the project and set the app's `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`. Use the private address, not the public one.
+- Turn on backups for the database. Erased rows stay in a backup until that backup expires.
+- Only with `"sell": "print"`: add a volume and point `DATA_DIR` at it, or the book files disappear when the app restarts.
 - Run one copy only. The limits on repeated requests are counted in memory.
 - Set `BASE_URL`, `ADMIN_PASSWORD` and `TRUST_PROXY=1`, and check that Railway really writes `X-Real-IP`.
-- The site tells search engines to stay away (`noindex` in the pages and `robots.txt`). Change both at launch.
+- The site tells search engines to stay away until it runs with `SEARCH=open`.
 
 ## Make a PDF on this computer
 

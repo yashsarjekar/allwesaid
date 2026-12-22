@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+import psycopg
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -144,7 +145,7 @@ class Limits:
 
 def make_app(settings: Settings | None = None, payments=None, pdf_payments=None) -> FastAPI:
     s = (settings or Settings()).check()
-    store = Store(s.data)
+    store = Store(s.database_url, s.data)
     pay = payments or (Razorpay(s.razorpay_id, s.razorpay_secret) if s.razorpay_id else StandIn())
     pdfpay = pdf_payments or (Dodo(s.dodo_key, s.dodo_product) if s.dodo_key else PdfStandIn())
     limits = Limits()
@@ -162,6 +163,7 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         job = asyncio.create_task(every_hour())
         yield
         job.cancel()
+        await run_in_threadpool(store.close)
 
     app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.payments, app.state.pdf_payments, app.state.settings = store, pay, pdfpay, s
@@ -188,6 +190,12 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         if e.status_code == 404:
             return page("404.html", 404)
         return HTMLResponse(f"<h1>{e.status_code}</h1><p>{html.escape(str(e.detail))}</p>", e.status_code, headers=e.headers)
+
+    @app.exception_handler(psycopg.OperationalError)
+    async def no_database(request, e):
+        log.error("database: %s", type(e).__name__)
+        sorry = "Something is not working on our side. Please try again in a minute."
+        return JSONResponse({"problem": sorry}, 503) if request.url.path.startswith("/api/") else HTMLResponse(f"<h1>Sorry</h1><p>{sorry}</p>", 503)
 
     @app.exception_handler(RequestValidationError)
     async def bad_details(_, e):

@@ -3,11 +3,13 @@ import base64
 import html
 import secrets
 import time
+from functools import partial
 from typing import Annotated
 from urllib.parse import parse_qs
 
 from fastapi import Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from .store import PARTS
 
@@ -103,7 +105,7 @@ def admin_pages(app, store, s, limits, visitor):
         # A browser sends your password by itself, so another site must not be able to press these buttons for you.
         if request.headers.get("origin") not in (s.base_url, f"{request.url.scheme}://{request.url.netloc}"):
             raise HTTPException(403, "This button only works from the orders page.")
-        o = order(order_id)
+        o = await run_in_threadpool(order, order_id)
         if step not in NEXT.get(o["step"], ()):
             raise HTTPException(409, "This order has already moved on. Go back and reload the page.")
         body = await request.body() if int(request.headers.get("content-length") or 0) < 2000 else b""
@@ -115,7 +117,7 @@ def admin_pages(app, store, s, limits, visitor):
             new |= {"courier": form["courier"], "tracking": form["tracking"], "sent_at": time.time()}
         if step == "delivered":
             new["delivered_at"] = time.time()
-        store.change(o["id"], only_from=(o["step"],), **new)
+        await run_in_threadpool(partial(store.change, o["id"], only_from=(o["step"],), **new))
         if step == "cancelled":
-            store.erase_files(o["id"])
+            await run_in_threadpool(store.erase_files, o["id"])
         return RedirectResponse("/admin", 303)

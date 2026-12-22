@@ -1,29 +1,32 @@
-"""Orders live in one small database file. The two print files of each order sit in a folder beside it."""
+"""Sales, orders and totals live in PostgreSQL. The two print files of a printed order sit in a folder on the server."""
 import hashlib
 import os
 import re
 import secrets
 import shutil
-import sqlite3
 import time
-from contextlib import contextmanager
+
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O or 1/I/L, so an order number can be read aloud
 PARTS = ("inside", "cover")
 STEPS = ("new", "paid", "printing", "sent", "delivered", "cancelled")
 PERSONAL = ("name", "phone", "email", "line1", "line2", "city", "state", "pin", "title")
 
+# Times are seconds since 1970. They need DOUBLE PRECISION: PostgreSQL's REAL is only exact to a minute or two.
 TABLES = """
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY, key_hash TEXT UNIQUE NOT NULL, step TEXT NOT NULL DEFAULT 'new', price INTEGER NOT NULL,
   name TEXT, phone TEXT, email TEXT, line1 TEXT, line2 TEXT, city TEXT, state TEXT, pin TEXT, title TEXT,
-  pages INTEGER, agreed_at REAL NOT NULL, created REAL NOT NULL, expires REAL NOT NULL,
-  pay_with TEXT, link TEXT, link_url TEXT, link_until REAL, attempt INTEGER NOT NULL DEFAULT 0, payment TEXT,
-  paid_at REAL, sent_at REAL, delivered_at REAL, courier TEXT, tracking TEXT, files_gone REAL);
+  pages INTEGER, agreed_at DOUBLE PRECISION NOT NULL, created DOUBLE PRECISION NOT NULL, expires DOUBLE PRECISION NOT NULL,
+  pay_with TEXT, link TEXT, link_url TEXT, link_until DOUBLE PRECISION, attempt INTEGER NOT NULL DEFAULT 0, payment TEXT,
+  paid_at DOUBLE PRECISION, sent_at DOUBLE PRECISION, delivered_at DOUBLE PRECISION, courier TEXT, tracking TEXT,
+  files_gone DOUBLE PRECISION);
 CREATE INDEX IF NOT EXISTS by_link ON orders(link);
 CREATE TABLE IF NOT EXISTS sales (
   ref TEXT PRIMARY KEY, book TEXT NOT NULL, country TEXT, pay_with TEXT, session TEXT, url TEXT,
-  created REAL NOT NULL, paid_at REAL, payment TEXT, amount INTEGER, currency TEXT);
+  created DOUBLE PRECISION NOT NULL, paid_at DOUBLE PRECISION, payment TEXT, amount INTEGER, currency TEXT);
 CREATE INDEX IF NOT EXISTS sales_by_book ON sales(book);
 CREATE INDEX IF NOT EXISTS sales_by_session ON sales(session);
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, what));
@@ -35,23 +38,34 @@ def hashed(key):
 
 
 class Store:
-    def __init__(self, folder):
+    def __init__(self, url, folder):
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
         os.chmod(folder, 0o700)
-        with self.db() as db:
-            db.executescript("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;" + TABLES)
-
-    @contextmanager
-    def db(self):
-        db = sqlite3.connect(self.folder / "orders.db", timeout=10)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA secure_delete=ON")
+        # A few open connections, each checked before use, so a database restart does not need a server restart.
+        self.pool = ConnectionPool(url, min_size=1, max_size=5, timeout=10, open=True, check=ConnectionPool.check_connection,
+                                   kwargs={"row_factory": dict_row, "connect_timeout": 5})
         try:
-            with db:
-                yield db
-        finally:
-            db.close()
+            self.pool.wait(timeout=15)
+        except PoolTimeout:
+            self.pool.close()
+            raise SystemExit("Could not open the database in DATABASE_URL. The lines above say why.") from None
+        with self.db() as db:
+            db.execute("SELECT pg_advisory_xact_lock(4180)")  # two servers starting together must not both make the tables
+            db.execute(TABLES)
+
+    def db(self):
+        """One transaction: saved at the end, or undone if anything goes wrong."""
+        return self.pool.connection()
+
+    def close(self):
+        self.pool.close()
+
+    def _find(self, table, where, value):
+        if "\x00" in value:  # PostgreSQL text cannot hold this character, so nothing can match it
+            return None
+        with self.db() as db:
+            return db.execute(f"SELECT * FROM {table} WHERE {where} = %s", (value,)).fetchone()
 
     def files(self, order_id):
         if not re.fullmatch(f"[{LETTERS}]{{8}}", order_id):
@@ -63,13 +77,11 @@ class Store:
         row = {**details, "price": price, "agreed_at": now, "created": now, "expires": now + hold_hours * 3600, "key_hash": hashed(key)}
         row["id"] = "".join(secrets.choice(LETTERS) for _ in range(8))
         with self.db() as db:
-            db.execute(f"INSERT INTO orders ({','.join(row)}) VALUES ({','.join(':' + k for k in row)})", row)
+            db.execute(f"INSERT INTO orders ({','.join(row)}) VALUES ({','.join(f'%({k})s' for k in row)})", row)
         return row["id"], key
 
     def _one(self, where, value):
-        with self.db() as db:
-            row = db.execute(f"SELECT * FROM orders WHERE {where} = ?", (value,)).fetchone()
-        return dict(row) if row else None
+        return self._find("orders", where, value)
 
     def by_id(self, order_id):
         return self._one("id", order_id)
@@ -82,17 +94,17 @@ class Store:
 
     def all(self):
         with self.db() as db:
-            return [dict(r) for r in db.execute("SELECT * FROM orders ORDER BY created DESC")]
+            return db.execute("SELECT * FROM orders ORDER BY created DESC").fetchall()
 
     def change(self, order_id, only_from=None, **new):
         """Changes an order. With `only_from`, nothing happens unless the order is at that step. Says whether it changed."""
-        sets, args = ",".join(f"{k}=?" for k in new), [*new.values(), order_id]
+        sets, args = ",".join(f"{k}=%s" for k in new), [*new.values(), order_id]
         more = ""
         if only_from:
-            more = f" AND step IN ({','.join('?' * len(only_from))})"
-            args += only_from
+            more = " AND step = ANY(%s)"
+            args.append(list(only_from))
         with self.db() as db:
-            return db.execute(f"UPDATE orders SET {sets} WHERE id=?{more}", args).rowcount == 1
+            return db.execute(f"UPDATE orders SET {sets} WHERE id=%s{more}", args).rowcount == 1
 
     def paid(self, order_id, payment):
         """True only the first time, so a payment told to us twice is counted once."""
@@ -106,20 +118,18 @@ class Store:
         """Removes an order that was never paid, with everything in it."""
         shutil.rmtree(self.files(order_id), ignore_errors=True)
         with self.db() as db:
-            db.execute("DELETE FROM orders WHERE id=? AND step='new'", (order_id,))
+            db.execute("DELETE FROM orders WHERE id=%s AND step='new'", (order_id,))
 
     # ---- PDF sales. `book` is a fingerprint made on the buyer's device: it cannot be turned back into the chat. ----
 
     def add_sale(self, book, country, pay_with):
         ref = "".join(secrets.choice(LETTERS) for _ in range(8))
         with self.db() as db:
-            db.execute("INSERT INTO sales (ref, book, country, pay_with, created) VALUES (?,?,?,?,?)", (ref, book, country, pay_with, time.time()))
+            db.execute("INSERT INTO sales (ref, book, country, pay_with, created) VALUES (%s,%s,%s,%s,%s)", (ref, book, country, pay_with, time.time()))
         return ref
 
     def _sale(self, where, value):
-        with self.db() as db:
-            row = db.execute(f"SELECT * FROM sales WHERE {where} = ?", (value,)).fetchone()
-        return dict(row) if row else None
+        return self._find("sales", where, value)
 
     def sale(self, ref):
         return self._sale("ref", ref) if re.fullmatch(f"[{LETTERS}]{{8}}", ref or "") else None
@@ -129,30 +139,30 @@ class Store:
 
     def sales_for(self, book, most=5):
         with self.db() as db:
-            return [dict(r) for r in db.execute("SELECT * FROM sales WHERE book=? ORDER BY paid_at IS NULL, created DESC LIMIT ?", (book, most))]
+            return db.execute("SELECT * FROM sales WHERE book=%s ORDER BY paid_at IS NULL, created DESC LIMIT %s", (book, most)).fetchall()
 
     def all_sales(self):
         with self.db() as db:
-            return [dict(r) for r in db.execute("SELECT * FROM sales ORDER BY created DESC")]
+            return db.execute("SELECT * FROM sales ORDER BY created DESC").fetchall()
 
     def set_sale(self, ref, **new):
         with self.db() as db:
-            db.execute(f"UPDATE sales SET {','.join(f'{k}=?' for k in new)} WHERE ref=?", [*new.values(), ref])
+            db.execute(f"UPDATE sales SET {','.join(f'{k}=%s' for k in new)} WHERE ref=%s", [*new.values(), ref])
 
     def sale_paid(self, ref, payment, amount, currency):
         """True only the first time, so a payment told to us twice is counted once."""
         with self.db() as db:
-            return db.execute("UPDATE sales SET paid_at=?, payment=?, amount=?, currency=? WHERE ref=? AND paid_at IS NULL",
+            return db.execute("UPDATE sales SET paid_at=%s, payment=%s, amount=%s, currency=%s WHERE ref=%s AND paid_at IS NULL",
                               (time.time(), payment, amount, currency, ref)).rowcount == 1
 
     def erase_sale(self, ref):
         with self.db() as db:
-            db.execute("DELETE FROM sales WHERE ref=? AND paid_at IS NULL", (ref,))
+            db.execute("DELETE FROM sales WHERE ref=%s AND paid_at IS NULL", (ref,))
 
     def count(self, what):
         day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 19800))  # Indian time
         with self.db() as db:
-            db.execute("INSERT INTO counts VALUES (?,?,1) ON CONFLICT(day,what) DO UPDATE SET n=n+1", (day, what))
+            db.execute("INSERT INTO counts VALUES (%s,%s,1) ON CONFLICT (day, what) DO UPDATE SET n = counts.n + 1", (day, what))
 
     def totals(self):
         with self.db() as db:

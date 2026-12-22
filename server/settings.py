@@ -12,7 +12,8 @@ OFFER = json.loads((ROOT / "offer.json").read_text())
 
 @dataclass
 class Settings:
-    data: Path = field(default_factory=lambda: Path(os.environ.get("DATA_DIR", ROOT / "data")))
+    database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""), repr=False)  # holds a password
+    data: Path = field(default_factory=lambda: Path(os.environ.get("DATA_DIR", ROOT / "data")))  # the files of printed books
     site: Path = field(default_factory=lambda: ROOT / "dist")
     base_url: str = field(default_factory=lambda: os.environ.get("BASE_URL", "http://127.0.0.1:4180").rstrip("/"))
     admin_password: str = field(default_factory=lambda: os.environ.get("ADMIN_PASSWORD", ""))
@@ -53,4 +54,6 @@ class Settings:
             raise SystemExit("DODO_WEBHOOK_SECRET must start with whsec_.")
         if self.sell not in ("pdf", "print"):
             raise SystemExit('"sell" in offer.json must be "pdf" or "print".')
+        if not self.database_url.startswith(("postgresql://", "postgres://")):
+            raise SystemExit("Set DATABASE_URL to a PostgreSQL address, such as postgresql://localhost/allwesaid.")
         return self
