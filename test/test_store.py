@@ -22,7 +22,7 @@ def test_sales_survive_a_restart(database, tmp_path):
     a.count("visit")
     a.close()
     b = Store(database, tmp_path)  # makes the tables only if they are missing
-    sale = b.sales_for(BOOK)[0]
+    sale = b.sales_for(BOOK, "test")[0]
     assert (sale["ref"], sale["payment"], sale["amount"], sale["currency"]) == (ref, "pay_1", 29900, "INR")
     assert 0 <= sale["created"] - before < 5 and 0 <= sale["paid_at"] - before < 5, "times are kept exactly, not to the nearest minute"
     assert b.totals() == {"visit": 2}
@@ -48,7 +48,7 @@ def test_paid_sales_come_first(database, tmp_path):
     s.sale_paid(paid, "pay_1", 29900, "INR")
     for _ in range(6):
         s.add_sale(BOOK, "IN", "test")
-    assert s.sales_for(BOOK)[0]["ref"] == paid, "many unpaid tries must not hide the paid one"
+    assert s.sales_for(BOOK, "test")[0]["ref"] == paid, "many unpaid tries must not hide the paid one"
     s.erase_sale(paid)
     assert s.sale(paid), "a paid sale is never erased"
     s.close()

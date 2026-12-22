@@ -118,9 +118,9 @@ class Dodo:
 
     def create(self, ref, country, back):
         """Opens Dodo's checkout for one copy of the book. Dodo works out the price and tax from the buyer's country."""
-        body = {"product_cart": [{"product_id": self.product, "quantity": 1}], "return_url": back, "metadata": {"ref": ref}}
+        body = {"product_cart": [{"product_id": self.product, "quantity": 1}], "return_url": back, "cancel_url": f"{back}&stopped=1", "metadata": {"ref": ref}}
         if country:
-            body["billing_address"] = {"country": country}  # shows UPI to buyers in India
+            body |= {"billing_address": {"country": country}, "billing_currency": "INR"}  # only ever India; both are needed for UPI
         got = self._ask("POST", "/checkouts", json=body, headers={"Idempotency-Key": ref})
         if not got.get("session_id") or not got.get("checkout_url"):
             raise PaymentError("no checkout address")

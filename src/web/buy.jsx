@@ -87,7 +87,7 @@ export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
           </ul>
           {problem && <p className="bad" role="alert">{problem}</p>}
           <button className="go full" onClick={pay}>Pay {price} (test)</button>
-          <p><small>The payment opens in a new tab, handled by Dodo Payments, who sell the book on our behalf and add any tax. Your chat is not sent. We send only a code made from it, so we know this book is paid for. <a href="/refunds" target="_blank">Refunds</a></small></p>
+          <p><small>The payment opens in a new tab, handled by Dodo Payments, who sell the book on our behalf. You see the final price, with any tax, before you pay. Your chat is not sent. We send only a code made from it, so we know this book is paid for. <a href="/refunds" target="_blank">Refunds</a></small></p>
         </>}
         {!free && waiting && <div role="status">
           <h2>Finish paying in the other tab</h2>

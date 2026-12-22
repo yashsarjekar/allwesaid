@@ -283,7 +283,7 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
             limits.ask(visitor(request), "book", 60, 600)
             if not re.fullmatch(BOOK, book):
                 raise HTTPException(404)
-            for sale in store.sales_for(book):
+            for sale in store.sales_for(book, pdfpay.name):
                 if not sale["paid_at"] and sale["created"] > time.time() - 48 * 3600:
                     try:
                         sale = settle_sale(sale)

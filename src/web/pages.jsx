@@ -156,7 +156,7 @@ export const Privacy = () => <><Top small /><main className="read">
   <h2>Where it is kept</h2>
   <p>The website and these records run on Railway, a hosting company, on computers in Singapore. Like any web host, it handles your internet address when you visit. We use that address only to stop too many repeated requests. It stays in the server’s memory and is never saved with your payment.</p>
   <h2>The payment company</h2>
-  <p>Payments are handled by Dodo Payments, which sells the book on our behalf. It receives your email, your country and your card or UPI details, and keeps them under its own privacy policy. We do not see your card details.</p>
+  <p>Payments are handled by Dodo Payments, which sells the book on our behalf. It receives your email, your country and your card or UPI details, and keeps them under its own privacy policy. We do not see your card details. When it sends you back to our website, your email can be part of the address. We do not save it, and our page removes it from the address. If you ask us for help, we can look up your payment and email in our Dodo account.</p>
   <h2>The other person in the chat</h2>
   <p>Their words are in your book too. Please share or print it only if you think they would be happy with that.</p>
   <p><a className="go" href="/make">Make your book</a></p>
@@ -166,7 +166,7 @@ export const Terms = () => <><Top small /><main className="read">
   <h1>Terms</h1>
   <Draft what="To be finished before we take real payments." />
   <h2>What you buy</h2>
-  <p>A PDF book made on your own device from a chat you exported. You see every page before you pay. The price is {PRICE}, shown before you pay. The payment company adds any tax your country requires.</p>
+  <p>A PDF book made on your own device from a chat you exported. You see every page before you pay. The price is {PRICE}. The payment page shows the final price, with any tax your country requires, before you pay.</p>
   <h2>Who sells it</h2>
   <p>Dodo Payments sells the book on our behalf and handles the payment, receipts and tax. {NAME} makes the website and the book.</p>
   <h2>Your chat</h2>

@@ -51,9 +51,10 @@ The plan, with every question mapped to one page, is in `../docs/seo-plan.md`. E
 ## Set up Dodo Payments (you do this, in test mode)
 
 1. Create the account yourself at dodopayments.com and stay in **test mode**.
-2. Make one product: one-time payment, digital, base price **$9 USD**. Add a localized price for country **India: ₹299**. These must match `offer.json`.
+2. Make one product: one-time payment, tax category e-book, base price **$9 USD**, **Tax Inclusive Pricing on** (or Indian buyers pay more than the ₹299 on the site). Add a localized price for country **India: ₹299**. These must match `offer.json`.
 3. Create a test API key (Developer → API Keys) and a webhook for `BASE_URL/api/dodo` with the event `payment.succeeded` (Developer → Webhooks). Copy its secret.
-4. Run with `DODO_API_KEY`, `DODO_PRODUCT_ID` and `DODO_WEBHOOK_SECRET` set. Pay with Dodo's test card `4242 4242 4242 4242`, or UPI `success@upi` in India.
+4. Check the key and prices: `.venv/bin/python scripts/check-dodo.py`. It asks for the key without showing it and charges nothing.
+5. Run with `DODO_API_KEY`, `DODO_PRODUCT_ID` and `DODO_WEBHOOK_SECRET` set. Pay with Dodo's test card `4242 4242 4242 4242`, or UPI `success@upi` in India. A chat unlocked with the stand-in page has to be paid for again, and so will a test payment once real payments are on.
 
 Before Dodo approves live payments it checks the website: a published HTTPS address, what is sold and its price, terms, privacy, a refund policy and a contact address. The refund rules are decided (20 December 2026: you chose to keep the drafted ones). The terms page is still a **draft** and has not been checked by a lawyer.
 

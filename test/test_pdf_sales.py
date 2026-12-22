@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import importlib.util
 import json
 import time
 
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from server.app import make_app
 from server.payments import Dodo, PaymentError, dodo_webhook_is_real
-from server.settings import Settings
+from server.settings import ROOT, Settings
 from server.store import tidy
 
 BOOK = hashlib.sha256(b"a chat").hexdigest()
@@ -156,10 +157,12 @@ def test_dodo_sale(tmp_path):
         got = buy(c)
         assert got["url"].startswith("https://test.checkout.dodopayments.com/")
         sent = json.loads(fake.asked[0].content)
-        assert sent["product_cart"] == [{"product_id": "pdt_book", "quantity": 1}] and sent["billing_address"] == {"country": "IN"}
+        assert sent["product_cart"] == [{"product_id": "pdt_book", "quantity": 1}] and sent["billing_address"] == {"country": "IN"} and sent["billing_currency"] == "INR"
+        assert sent["cancel_url"] == sent["return_url"] + "&stopped=1"
         assert sent["return_url"] == f"http://testserver/paid?ref={got['ref']}" and sent["metadata"] == {"ref": got["ref"]}
         assert fake.asked[0].headers["idempotency-key"] == got["ref"]
         c.post("/api/pdf/checkout", json={"book": OTHER})
+        assert "billing_currency" not in json.loads(fake.asked[-1].content)
         assert "billing_address" not in json.loads(fake.asked[-1].content), "outside India the buyer picks their country"
         status = lambda: c.get(f"/api/pdf/status/{got['ref']}").json()["paid"]
         assert not status()
@@ -203,3 +206,31 @@ def test_www_is_sent_to_the_main_address(tmp_path):
         assert c.get("//evil.example/x", headers={"host": "www.allwesaid.com"}).headers["location"].startswith("https://allwesaid.com/")
         for host in ("allwesaid.com", "healthcheck.railway.app", "www.allwesaid.com.evil.example"):
             assert c.get("/healthz", headers={"host": host}).status_code == 200
+
+
+def test_pretend_payments_do_not_carry_over(tmp_path):
+    fake = FakeDodo()
+    dodo = Dodo("dodo_test_x", "pdt_book", httpx.Client(base_url="https://test.dodopayments.com", transport=httpx.MockTransport(fake)))
+    with TestClient(make_app(settings(tmp_path)), follow_redirects=False) as c:
+        c.post(buy(c)["url"] + "/pay")
+        assert c.get(f"/api/pdf/book/{BOOK}").json()["paid"]
+    with TestClient(make_app(settings(tmp_path, dodo_key="dodo_test_x", dodo_product="pdt_book"), pdf_payments=dodo)) as c:
+        assert c.get(f"/api/pdf/book/{BOOK}").json() == {"paid": False}
+
+
+def test_the_dodo_checker():
+    spec = importlib.util.spec_from_file_location("check_dodo", ROOT / "scripts/check-dodo.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+
+    def dodo(tax, code=200):
+        def answer(req):
+            india = json.loads(req.content)["billing_address"]["country"] == "IN"
+            return httpx.Response(code, json={"total_price": (29900 if india else 900) + tax, "total_tax": tax, "currency": "INR" if india else "USD"})
+        return httpx.Client(base_url="https://test.dodopayments.com", transport=httpx.MockTransport(answer))
+
+    assert [fine for fine, _ in tool.check("dodo_test_x", "pdt_book", dodo(0))] == [True, True]
+    wrong = tool.check("dodo_test_x", "pdt_book", dodo(5382))
+    assert not wrong[0][0] and "INR 352.82" in wrong[0][1], "tax on top of the price is noticed"
+    assert "does not accept" in tool.check("dodo_test_x", "pdt_book", dodo(0, 401))[0][1]
+    assert "not a test key" in tool.check("dodo_live_x", "pdt_book")[0][1]

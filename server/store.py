@@ -137,9 +137,10 @@ class Store:
     def sale_by_session(self, session):
         return self._sale("session", session)
 
-    def sales_for(self, book, most=5):
+    def sales_for(self, book, pay_with, most=5):
+        """Only sales made through `pay_with`, so a pretend or test payment never opens a book once real payments are on."""
         with self.db() as db:
-            return db.execute("SELECT * FROM sales WHERE book=%s ORDER BY paid_at IS NULL, created DESC LIMIT %s", (book, most)).fetchall()
+            return db.execute("SELECT * FROM sales WHERE book=%s AND pay_with=%s ORDER BY paid_at IS NULL, created DESC LIMIT %s", (book, pay_with, most)).fetchall()
 
     def all_sales(self):
         with self.db() as db:
