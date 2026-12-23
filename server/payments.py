@@ -8,6 +8,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import re
 import secrets
 import time
 
@@ -21,6 +22,21 @@ DODO_TEST = "https://test.dodopayments.com"
 
 class PaymentError(Exception):
     pass
+
+
+def why(e):
+    """The reason for our log: the kind of error, the status, and the company's own error code, such as INSUFFICIENT_PERMISSION.
+    Never the rest of the reply, which can hold the buyer's details."""
+    said = type(e).__name__
+    if isinstance(e, httpx.HTTPStatusError):
+        said += f" {e.response.status_code}"
+        try:
+            code = e.response.json().get("code")
+        except (ValueError, AttributeError):
+            code = None
+        if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z_]{2,60}", code):
+            said += f" {code}"
+    return said
 
 
 class StandIn:
@@ -55,7 +71,7 @@ class Razorpay:
             return r.json()
         except (httpx.HTTPError, ValueError) as e:
             # The reply can hold the buyer's details, so only its type is kept.
-            raise PaymentError(type(e).__name__) from None
+            raise PaymentError(why(e)) from None
 
     def create(self, order, attempt, back, expires):
         got = self._ask("POST", API + "/", json={
@@ -114,7 +130,7 @@ class Dodo:
             r.raise_for_status()
             return r.json()
         except (httpx.HTTPError, ValueError) as e:
-            raise PaymentError(type(e).__name__) from None
+            raise PaymentError(why(e)) from None
 
     def create(self, ref, country, back):
         """Opens Dodo's checkout for one copy of the book. Dodo works out the price and tax from the buyer's country."""

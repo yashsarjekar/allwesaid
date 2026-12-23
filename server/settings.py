@@ -10,22 +10,27 @@ ROOT = Path(__file__).resolve().parent.parent
 OFFER = json.loads((ROOT / "offer.json").read_text())
 
 
+def env(name, default=""):
+    """A setting, without a space or line break that was copied along with it."""
+    return os.environ.get(name, default).strip()
+
+
 @dataclass
 class Settings:
-    database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""), repr=False)  # holds a password
+    database_url: str = field(default_factory=lambda: env("DATABASE_URL", ""), repr=False)  # holds a password
     data: Path = field(default_factory=lambda: Path(os.environ.get("DATA_DIR", ROOT / "data")))  # the files of printed books
     site: Path = field(default_factory=lambda: ROOT / "dist")
-    base_url: str = field(default_factory=lambda: os.environ.get("BASE_URL", "http://127.0.0.1:4180").rstrip("/"))
+    base_url: str = field(default_factory=lambda: env("BASE_URL", "http://127.0.0.1:4180").rstrip("/"))
     admin_password: str = field(default_factory=lambda: os.environ.get("ADMIN_PASSWORD", ""))
-    razorpay_id: str = field(default_factory=lambda: os.environ.get("RAZORPAY_KEY_ID", ""))
-    razorpay_secret: str = field(default_factory=lambda: os.environ.get("RAZORPAY_KEY_SECRET", ""))
-    webhook_secret: str = field(default_factory=lambda: os.environ.get("RAZORPAY_WEBHOOK_SECRET", ""))
-    dodo_key: str = field(default_factory=lambda: os.environ.get("DODO_API_KEY", ""))
-    dodo_product: str = field(default_factory=lambda: os.environ.get("DODO_PRODUCT_ID", ""))
-    dodo_webhook_secret: str = field(default_factory=lambda: os.environ.get("DODO_WEBHOOK_SECRET", ""))
+    razorpay_id: str = field(default_factory=lambda: env("RAZORPAY_KEY_ID", ""))
+    razorpay_secret: str = field(default_factory=lambda: env("RAZORPAY_KEY_SECRET", ""))
+    webhook_secret: str = field(default_factory=lambda: env("RAZORPAY_WEBHOOK_SECRET", ""))
+    dodo_key: str = field(default_factory=lambda: env("DODO_API_KEY", ""))
+    dodo_product: str = field(default_factory=lambda: env("DODO_PRODUCT_ID", ""))
+    dodo_webhook_secret: str = field(default_factory=lambda: env("DODO_WEBHOOK_SECRET", ""))
     # Set to 1 only behind a host such as Railway that writes the visitor's address in X-Real-IP.
-    trust_proxy: bool = field(default_factory=lambda: os.environ.get("TRUST_PROXY") == "1")
-    search_open: bool = field(default_factory=lambda: os.environ.get("SEARCH") == "open")  # let search engines list the site
+    trust_proxy: bool = field(default_factory=lambda: env("TRUST_PROXY") == "1")
+    search_open: bool = field(default_factory=lambda: env("SEARCH") == "open")  # let search engines list the site
 
     # "pdf": sell the book as a file, worldwide. "print": the printed book in India, kept for later.
     sell: str = OFFER["sell"]

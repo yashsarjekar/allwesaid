@@ -188,7 +188,7 @@ def test_dodo_down(tmp_path):
         r = c.post("/api/pdf/checkout", json={"book": BOOK})
         assert r.status_code == 502 and "Nothing was charged" in r.json()["problem"] and "Meera" not in r.text
         assert c.app.state.store.all_sales() == [], "a checkout that never opened is not kept"
-    with pytest.raises(PaymentError, match="^HTTPStatusError$"):
+    with pytest.raises(PaymentError, match="^HTTPStatusError 500$"):
         dodo.check("cks_1")
 
 
@@ -223,14 +223,37 @@ def test_the_dodo_checker():
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
 
-    def dodo(tax, code=200):
+    def dodo(tax, code=200, refuse=False):
         def answer(req):
+            if req.url.path == "/checkouts":
+                assert req.headers["authorization"] == "Bearer dodo_test_x"
+                if refuse:
+                    return httpx.Response(403, json={"code": "INSUFFICIENT_PERMISSION", "message": "Required: payments:write"})
+                return httpx.Response(200, json={"session_id": "cks_1", "checkout_url": "https://test.checkout.dodopayments.com/session/cks_1"})
             india = json.loads(req.content)["billing_address"]["country"] == "IN"
             return httpx.Response(code, json={"total_price": (29900 if india else 900) + tax, "total_tax": tax, "currency": "INR" if india else "USD"})
         return httpx.Client(base_url="https://test.dodopayments.com", transport=httpx.MockTransport(answer))
 
-    assert [fine for fine, _ in tool.check("dodo_test_x", "pdt_book", dodo(0))] == [True, True]
+    assert [fine for fine, _ in tool.check("dodo_test_x", "pdt_book", dodo(0))] == [True, True, True]
+    refused = tool.check("dodo_test_x", "pdt_book", dodo(0, refuse=True))[-1]
+    assert not refused[0] and "403 INSUFFICIENT_PERMISSION" in refused[1] and "payments:write" in refused[1]
     wrong = tool.check("dodo_test_x", "pdt_book", dodo(5382))
     assert not wrong[0][0] and "INR 352.82" in wrong[0][1], "tax on top of the price is noticed"
     assert "does not accept" in tool.check("dodo_test_x", "pdt_book", dodo(0, 401))[0][1]
     assert "not a test key" in tool.check("dodo_live_x", "pdt_book")[0][1]
+
+
+def test_the_log_says_why_without_the_buyer(tmp_path, caplog):
+    refuse = lambda r: httpx.Response(403, json={"code": "INSUFFICIENT_PERMISSION", "message": "Meera meera@example.com"})
+    dodo = Dodo("dodo_test_x", "pdt_book", httpx.Client(base_url="https://test.dodopayments.com", transport=httpx.MockTransport(refuse)))
+    with TestClient(make_app(settings(tmp_path, dodo_key="dodo_test_x", dodo_product="pdt_book"), pdf_payments=dodo)) as c:
+        assert c.post("/api/pdf/checkout", json={"book": BOOK}).status_code == 502
+    assert "403 INSUFFICIENT_PERMISSION" in caplog.text and "Meera" not in caplog.text
+
+
+def test_a_copied_space_does_not_break_a_key(monkeypatch):
+    monkeypatch.setenv("DODO_API_KEY", " dodo_test_x\n")
+    monkeypatch.setenv("DODO_PRODUCT_ID", "pdt_book ")
+    monkeypatch.setenv("BASE_URL", "https://allwesaid.com/ ")
+    s = Settings()
+    assert (s.dodo_key, s.dodo_product, s.base_url) == ("dodo_test_x", "pdt_book", "https://allwesaid.com")

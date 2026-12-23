@@ -259,7 +259,7 @@ def test_razorpay_down(tmp_path):
         send(c, key)
         r = c.post("/api/orders/pay", headers=key)
         assert r.status_code == 502 and "Nothing was charged" in r.json()["problem"]
-    with pytest.raises(PaymentError, match="^HTTPStatusError$"):
+    with pytest.raises(PaymentError, match="^HTTPStatusError 500$"):
         razor(lambda r: httpx.Response(500)).check("plink_1", 1)
 
 
