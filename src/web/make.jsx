@@ -13,7 +13,9 @@ export function Make() {
   const engine = useRef(null), [wanted, showStep] = useState('open'), [busy, setBusy] = useState(null), [problem, setProblem] = useState('');
   const [chat, setChat] = useState(null), [book, setBook] = useState(null), [example, setExample] = useState(false), [out, setOut] = useState([]);
   const [pick, setPick] = useState({ from: '', to: '', what: 'best', me: '' }), heading = useRef(null), leaving = useRef(false);
-  const [id, setId] = useState(null), [paid, setPaid] = useState(false), [color, setColor] = useState(FIRST_COVER);
+  const [id, setId] = useState(null), [paidFor, setPaidFor] = useState(null), [color, setColor] = useState(FIRST_COVER);
+
+  const paid = !!id && paidFor === id; // paid for this very chat, not for one opened before it
 
   // The forward button can ask for a step that has nothing to show any more.
   const step = !chat ? 'open' : !book && (wanted === 'read' || wanted === 'get') ? 'choose' : wanted;
@@ -23,14 +25,14 @@ export function Make() {
 
   const open = useCallback(async (file, isExample = false) => {
     const e = engine.current ??= new Engine();
-    setProblem(''); setBusy('Opening your chat'); setBook(null); setOut([]); setId(null); setPaid(false); setColor(FIRST_COVER);
+    setProblem(''); setBusy('Opening your chat'); setBook(null); setOut([]); setId(null); setPaidFor(null); setColor(FIRST_COVER);
     try {
       const c = await e.open(file);
       setChat(c); setExample(isExample); setPick({ from: c.first, to: c.last, what: 'best', me: c.people[1] ?? c.people[0] }); setStep('choose');
       if (!isExample) {
         count('chat_opened');
         // Only this fingerprint leaves the device. It tells us whether this chat was paid for before.
-        e.ask('fingerprint', true).then(({ fingerprint: x }) => { setId(x); alreadyPaid(x).then((p) => p && setPaid(true)); }, () => {});
+        e.ask('fingerprint', true).then(({ fingerprint: x }) => { setId(x); alreadyPaid(x).then((p) => p && setPaidFor(x)); }, () => {});
       }
     } catch (err) { setProblem(err.message); setStep('open'); }
     setBusy(null);
@@ -76,7 +78,7 @@ export function Make() {
       {step === 'open' && <Open {...{ busy, problem, open, openExample }} />}
       {step === 'choose' && <Choose {...{ heading, chat, pick, setPick, engine, busy, problem, makeBook, example }} />}
       {step === 'read' && <Read {...{ heading, book, engine, out, takeOut, problem, example, color, paintCover }} mark={example || paid ? '' : MARK} paid={paid} next={() => setStep('get')} back={() => setStep('choose')} />}
-      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaid }} />}
+      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaidFor }} />}
     </main>
   </>;
 }

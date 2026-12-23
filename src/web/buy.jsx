@@ -12,19 +12,23 @@ async function ask(url, body) {
   return data;
 }
 
-/** Is this chat already paid for? Asked when a chat opens, so a buyer who lost the tab does not pay twice. */
+const forget = (id) => { try { localStorage.removeItem(`paid-${id}`); } catch { /* private mode */ } };
+
+/**
+ * Is this chat already paid for? Asked when a chat opens, so a buyer who lost the tab does not pay twice.
+ * The server decides. The note in this browser counts only when the server cannot answer, so an old test payment does not open a book for ever.
+ */
 export async function alreadyPaid(id) {
-  try { if (localStorage.getItem(`paid-${id}`)) return true; } catch { /* private mode */ }
-  const r = await fetch(`/api/pdf/book/${id}`).then((x) => x.json()).catch(() => null);
-  if (r?.paid) remember(id, r.ref);
-  return !!r?.paid;
+  const r = await fetch(`/api/pdf/book/${id}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (typeof r?.paid === 'boolean') { if (r.paid) remember(id, r.ref); else forget(id); return r.paid; }
+  try { return !!localStorage.getItem(`paid-${id}`); } catch { return false; }
 }
 
 /**
  * The last step. The chat stays in this tab, so the payment page opens in a new one.
  * This tab learns about the payment three ways: a message from the "paid" page, asking the server every few seconds, and coming back to the tab.
  */
-export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
+export function Buy({ heading, book, engine, example, id, paid, setPaidFor }) {
   const [india, setIndia] = useState(true), [problem, setProblem] = useState(''), [waiting, setWaiting] = useState(null), [making, setMaking] = useState(null), [file, setFile] = useState(null);
   const free = example || paid;
   useEffect(() => setIndia(inIndia()), []);
@@ -38,7 +42,7 @@ export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
     const check = async () => {
       const r = await fetch(`/api/pdf/status/${ref}`).then((x) => x.json()).catch(() => null);
       if (!on) return;
-      if (r?.paid) { remember(id, ref); setWaiting(null); setPaid(true); return; }
+      if (r?.paid) { remember(id, ref); setWaiting(null); setPaidFor(id); return; }
       clearTimeout(timer); if (++tries < 450) timer = setTimeout(check, 4000); // about half an hour
     };
     const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
@@ -47,7 +51,7 @@ export function Buy({ heading, book, engine, example, id, paid, setPaid }) {
     document.addEventListener('visibilitychange', back);
     timer = setTimeout(check, 4000);
     return () => { on = false; clearTimeout(timer); bc?.close(); document.removeEventListener('visibilitychange', back); };
-  }, [ref, id, setPaid]);
+  }, [ref, id, setPaidFor]);
 
   const pay = async () => {
     setProblem('');
