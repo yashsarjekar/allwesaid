@@ -87,7 +87,7 @@ The server erases unpaid orders after 24 hours. It erases book files 7 days afte
 - Set the health check path to `/healthz`.
 - `www.allwesaid.com` is sent on to `allwesaid.com` by the server. Add both addresses in Railway.
 - Add Railway's PostgreSQL to the project and set the app's `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`. Use the private address, not the public one.
-- Turn on backups for the database. Erased rows stay in a backup until that backup expires.
+- Railway backups need the Pro plan ($20 a month). On Hobby, export the `sales` table from DBeaver. Erased rows stay in a backup until that backup expires.
 - Only with `"sell": "print"`: add a volume and point `DATA_DIR` at it, or the book files disappear when the app restarts.
 - Run one copy only. The limits on repeated requests are counted in memory.
 - Set `BASE_URL`, `ADMIN_PASSWORD` and `TRUST_PROXY=1`, and check that Railway really writes `X-Real-IP`.
