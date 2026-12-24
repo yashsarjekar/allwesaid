@@ -6,7 +6,7 @@ const PRICE = `${rupees(OFFER.pdf.inr)} in India, $${OFFER.pdf.usd} elsewhere`;
 
 export function Top({ small }) {
   return <>
-    <p className="testbar">Test version: no real payments.</p>
+    <p className="testbar"><span data-nosnippet="">Test version: no real payments.</span></p>
     <header className={`top ${small ? 'small' : ''}`}>
       <a className="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32" />{NAME}</a>
       {!small && <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#price">Price</a><a href="/#guides">Guides</a></nav>}
