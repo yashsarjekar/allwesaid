@@ -48,7 +48,7 @@ export const Home = () => <>
     <Top />
     <div className="heroin">
       <h1><span className="kicker">The WhatsApp chat book</span><span className="say theirs">Phones change. <br />Chats get lost.</span> <span className="say mine">Keep yours <br />as a book.</span></h1>
-      <div className="stage" aria-hidden="true"><div className="book"><img src="/pictures/cover.webp" alt="" width="723" height="1025" /></div></div>
+      <div className="stage"><div className="book"><img src="/pictures/cover.webp" alt="The cover of an example WhatsApp chat book: Aarav &amp; Meera, June 2024 to May 2025" width="723" height="1025" /></div></div>
       <div className="pitch">
         <p>Turn a WhatsApp chat into a book, with the photos, the emoji and the Hindi in place. Read every page free before you pay. Keep the PDF for ever, or print it at any shop.</p>
         <p className="act"><a className="go" href="/make">Make your book</a><span><b>{rupees(OFFER.pdf.inr)}</b> in India, <b>${OFFER.pdf.usd}</b> elsewhere. Paid once.</span></p>
