@@ -139,11 +139,9 @@ export const ExportHelp = () => <div className="two">
   <p className="note"><b>No export button?</b> Someone in the chat may have turned on Advanced Chat Privacy, which blocks exports. Ask them to turn it off.</p>
 </div>;
 
-const Draft = ({ what }) => <p className="hint"><b>Draft.</b> {what} These words are not final and have not been checked by a lawyer.</p>;
-
 export const Privacy = () => <><Top small /><main className="read">
   <h1>Your chat and privacy</h1>
-  <p>This page describes what the test version does today.</p>
+  <p>This page describes what the website does today.</p>
   <h2>Your messages and photos</h2>
   <p>Your chat file is opened by your own browser. Choosing, reading and making the PDF happen on your device. The messages and photos are never sent to us, and we cannot see them.</p>
   <h2>What we receive</h2>
@@ -164,17 +162,30 @@ export const Privacy = () => <><Top small /><main className="read">
 
 export const Terms = () => <><Top small /><main className="read">
   <h1>Terms</h1>
-  <Draft what="To be finished before we take real payments." />
+  <p>Last changed on 24 December 2026. By buying a book on {NAME}, you agree to these terms.</p>
+  <h2>Who we are</h2>
+  <p>{NAME} is run by an independent developer in India. We make the website and the book. Dodo Payments sells the book on our behalf and handles the payment, receipt and tax, so its own terms also apply to your payment.</p>
   <h2>What you buy</h2>
-  <p>A PDF book made on your own device from a chat you exported. You see every page before you pay. The price is {PRICE}. The payment page shows the final price, with any tax your country requires, before you pay.</p>
-  <h2>Who sells it</h2>
-  <p>Dodo Payments sells the book on our behalf and handles the payment, receipts and tax. {NAME} makes the website and the book.</p>
+  <p>A PDF book made on your own device from a chat you exported. It is a digital file. Nothing is posted to you. You can read every page before you pay. The pages you see then have “Preview” written on them, and the PDF you buy does not.</p>
+  <h2>Price</h2>
+  <p>The price is {PRICE}, paid once. It is not a subscription. The payment page shows the final price, with any tax your country requires, before you pay.</p>
+  <h2>One payment, one chat file</h2>
+  <p>Your payment covers the chat file you opened. You can open the same file again and make its PDF as often as you like, with different choices, for as long as we run this website. Keep the chat file, and save your PDF: we do not have a copy of either.</p>
+  <p>If you export the chat again later and it has new messages, it is a different file and needs a new payment.</p>
   <h2>Your chat</h2>
-  <p>Only use chats you are part of. The book is for you and the people in the chat. Do not use it to harm, shame or expose anyone.</p>
+  <p>Only use chats you are part of. Your messages and photos stay yours, and they are not sent to us. <a href="/privacy">Read what we receive</a>.</p>
+  <p>Other people’s words are in your book too. Do not use it to harm, shame or expose anyone, or to break the law.</p>
   <h2>Using the PDF</h2>
-  <p>You may keep, copy and print your book for yourself and the people in it. One payment covers one chat file, as often as you make the PDF from it.</p>
+  <p>You may keep, copy and print your book for yourself and the people in it. Please do not sell it.</p>
+  <h2>Your age</h2>
+  <p>You must be 18 or older to buy. If you are younger, ask a parent or guardian to buy it for you.</p>
+  <h2>Refunds</h2>
+  <p>We refund in full if you were charged twice, if the PDF will not work and we cannot fix it, or if it is different from the preview. The <a href="/refunds">refunds page</a> has the full rules and how to ask.</p>
   <h2>If something goes wrong</h2>
-  <p>See <a href="/refunds">refunds</a>. Our responsibility is limited to the price you paid.</p>
+  <p>Write to us first and we will try to fix it. We cannot promise that the website will always be available or work on every device, so check the preview on yours before you pay. As far as the law allows, the most we owe you is the price you paid for the book.</p>
+  <p>Nothing here takes away rights that the law gives you as a buyer.</p>
+  <h2>Changes and law</h2>
+  <p>If we change these terms, the new ones apply to books bought after the change. These terms follow the law of India. If you live elsewhere, you also keep the consumer rights of your own country.</p>
   <h2>Not WhatsApp</h2>
   <p>{NAME} is not connected with WhatsApp or Meta.</p>
   <p>Questions: <a href="/contact">contact us</a>.</p>
