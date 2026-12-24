@@ -512,7 +512,7 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
     for old, new in MOVED.items():
         app.add_api_route(old, (lambda to: lambda: RedirectResponse(to, 301))(new), methods=["GET", "HEAD"], include_in_schema=False)
 
-    @app.get("/robots.txt")
+    @app.api_route("/robots.txt", methods=["GET", "HEAD"])
     def robots():
         if not s.search_open:  # opens up only when we launch, with SEARCH=open
             return Response("User-agent: *\nDisallow: /\n", media_type="text/plain")
@@ -521,7 +521,7 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
     for folder in ("assets", "fonts", "pictures"):
         app.mount(f"/{folder}", Packed(directory=s.site / folder, check_dir=False))
 
-    @app.get("/{name}")
+    @app.api_route("/{name}", methods=["GET", "HEAD"])
     def loose_file(name: str, request: Request):
         f = s.site / name
         if name not in LOOSE or not f.is_file():

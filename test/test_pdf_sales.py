@@ -96,7 +96,9 @@ def test_search_engines(site, tmp_path):
     # The old print page moved for good, and the sitemap is served.
     r = site.get("/print-it")
     assert r.status_code == 301 and r.headers["location"] == "/print-whatsapp-chat"
-    assert site.get("/sitemap.xml").status_code == 200
+    for path in ("/sitemap.xml", "/robots.txt"):  # some crawlers ask with HEAD first
+        assert site.get(path).status_code == site.head(path).status_code == 200
+    assert site.head("/nothing.xml").status_code == 404
     # After launch, with SEARCH=open.
     with TestClient(make_app(settings(tmp_path / "open", search_open=True))) as c:
         robots = c.get("/robots.txt").text
