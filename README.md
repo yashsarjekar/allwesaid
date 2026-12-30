@@ -91,9 +91,9 @@ Before Dodo approves live payments it checks the website: a published HTTPS addr
 
 1. The buyer opens their chat. The browser makes a fingerprint of it (SHA-256) and asks `/api/pdf/book/…` whether it was paid before.
 2. **Pay** opens Dodo's payment window on top of the page (`src/web/dodo.js`), because the chat lives only in that tab. A link offers a new tab instead, for example for Apple Pay, which the window does not support.
-3. The page asks the server every few seconds, and at once when the window reports something. The server asks Dodo. What the window says never unlocks a book. `/paid` is only for buyers who used a new tab, or whose bank took over the tab.
+3. The page asks the server every few seconds, and at once when the window reports something. The server asks Dodo. What the window says never unlocks a book. A bank's own page (Indian cards always have one) opens in a new tab, never in the tab with the chat. It ends on `/paid`, which closes itself if the book is still open. When the payment goes through, the PDF is made and downloaded without another press.
 4. The email and phone number that Dodo collected are saved with the sale. Dodo shows the phone field only when it is required; set `"phone": "off"` in `offer.json` to stop asking.
-5. The buyer presses **Make my PDF**. It is made on their device, without the preview's watermark.
+5. The PDF is made on the buyer's device, without the preview's watermark, and downloads by itself. A buyer who comes back later with the same chat file presses **Make my PDF**.
 
 A buyer who closed the tab opens the same chat file again, and it opens as paid. The PDF is made on the buyer's device, so a skilled person could get around the payment. That is accepted.
 

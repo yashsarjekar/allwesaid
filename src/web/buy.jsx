@@ -28,11 +28,17 @@ export async function alreadyPaid(id) {
  * The last step. The payment window opens on top of this page, because the chat lives only in this tab.
  * This tab learns about the payment by asking the server: every few seconds, when the window says something, and when the buyer comes back to the tab.
  */
-export function Buy({ heading, book, engine, example, id, paid, setPaidFor, leaving }) {
+export function Buy({ heading, book, engine, example, id, paid, setPaidFor }) {
   const [india, setIndia] = useState(true), [live, setLive] = useState(false), [problem, setProblem] = useState(''), [waiting, setWaiting] = useState(null), [making, setMaking] = useState(null), [file, setFile] = useState(null);
-  const free = example || paid, askNow = useRef(null), dodo = useRef(null);
+  const free = example || paid, askNow = useRef(null), dodo = useRef(null), mine = useRef(''), justPaid = useRef(false);
   useEffect(() => { setIndia(inIndia()); setLive(isLive()); }, []);
-  useEffect(() => () => file && URL.revokeObjectURL(file.url), [file]);
+  // A finished PDF downloads by itself. If the buyer is still in the bank's tab, it waits until they are back.
+  useEffect(() => {
+    if (!file) return;
+    const save = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', save); const a = document.createElement('a'); a.href = file.url; a.download = file.name; a.click(); };
+    document.addEventListener('visibilitychange', save); save();
+    return () => { document.removeEventListener('visibilitychange', save); URL.revokeObjectURL(file.url); };
+  }, [file]);
 
   // Watch for the payment, wherever the buyer pays.
   const ref = waiting?.ref;
@@ -43,34 +49,40 @@ export function Buy({ heading, book, engine, example, id, paid, setPaidFor, leav
       clearTimeout(timer);
       const r = await fetch(`/api/pdf/status/${ref}`).then((x) => x.json()).catch(() => null);
       if (!on) return;
-      if (r?.paid) { remember(id, ref); dodo.current?.closeWindow(); setWaiting(null); setPaidFor(id); return; }
+      if (r?.paid) { remember(id, ref); dodo.current?.closeWindow(); justPaid.current = true; setWaiting(null); setPaidFor(id); return; }
       clearTimeout(timer); if (++tries < 450) timer = setTimeout(check, 4000); // about half an hour
     };
     askNow.current = check;
-    const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
-    if (bc) bc.onmessage = (e) => e.data?.ref === ref && check();
     const back = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', back);
     timer = setTimeout(check, 4000);
-    return () => { on = false; askNow.current = null; clearTimeout(timer); bc?.close(); document.removeEventListener('visibilitychange', back); };
+    return () => { on = false; askNow.current = null; clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
   }, [ref, id, setPaidFor]);
+  // The "paid" page in the other tab asks whether the book is still open here. It is, so that tab can close.
+  useEffect(() => {
+    if (typeof BroadcastChannel !== 'function') return;
+    const bc = new BroadcastChannel(CHANNEL);
+    bc.onmessage = (e) => { if (mine.current && e.data?.ref === mine.current && !e.data.here) { bc.postMessage({ ref: mine.current, here: true }); askNow.current?.(); } };
+    return () => bc.close();
+  }, []);
   // Leaving this step takes the payment window away too.
-  useEffect(() => () => { leaving.current = false; dodo.current?.closeWindow(); }, [leaving]);
+  useEffect(() => () => dodo.current?.closeWindow(), []);
 
   const show = async (got) => {
     const say = (state) => setWaiting((w) => (w?.ref === got.ref ? { ...w, state } : w));
-    setWaiting({ ...got, state: 'opening' });
+    setWaiting({ ...got, state: 'opening' }); mine.current = got.ref;
+    let atBank = false;
     try {
       const d = dodo.current = await import('./dodo.js');
       if (!d.isDodo(got.url)) return say('closed'); // the stand-in page on a developer's computer
-      leaving.current = true; // a bank's page may have to open, and the browser must not get in the way
       const slow = setTimeout(() => say('slow'), 15000);
-      d.openWindow(got.url, got.mode, (what) => {
+      d.openWindow(got.url, got.mode, (what, bank) => {
         clearTimeout(slow);
         if (what === 'done') askNow.current?.();
-        else { if (what !== 'ready') leaving.current = false; say(what); }
+        else if (what === 'bank') { atBank = true; const opened = d.openBank(bank); d.closeWindow(); setWaiting((w) => (w?.ref === got.ref ? { ...w, state: 'bank', bank, opened } : w)); }
+        else if (!atBank) say(what);
       });
-    } catch { leaving.current = false; say('broken'); }
+    } catch { say('broken'); }
   };
   const pay = async () => {
     setProblem('');
@@ -92,6 +104,9 @@ export function Buy({ heading, book, engine, example, id, paid, setPaidFor, leav
     setMaking(null);
   };
 
+  // Paid just now, in front of us: make the PDF without another press.
+  useEffect(() => { if (paid && justPaid.current) { justPaid.current = false; make(); } });
+
   const price = pdfPrice(india);
   return <>
     <h1 ref={heading} tabIndex="-1">{free ? 'Your book is ready' : 'Get your book as a PDF'}</h1>
@@ -107,21 +122,25 @@ export function Buy({ heading, book, engine, example, id, paid, setPaidFor, leav
           </ul>
           {problem && <p className="bad" role="alert">{problem}</p>}
           <button className="go full" onClick={pay}>Pay {price}{live ? '' : ' (test)'}</button>
-          <p><small>The payment window opens on this page. It is run by Dodo Payments, who sell the book on our behalf and ask for your {ASKS}. You see the final price, with any tax, before you pay. Your chat is not sent. We send only a code made from it, so we know this book is paid for. <a href="/privacy" target="_blank">Privacy</a>, <a href="/refunds" target="_blank">Refunds</a></small></p>
+          <p><small>The payment window opens on this page. It is run by Dodo Payments, who sell the book on our behalf and ask for your {ASKS}. You see the final price, with any tax, before you pay. Your bank may open in another tab. Keep this one open. Your chat is not sent. We send only a code made from it, so we know this book is paid for. <a href="/privacy" target="_blank">Privacy</a>, <a href="/refunds" target="_blank">Refunds</a></small></p>
         </>}
         {!free && waiting && <div role="status">
-          {waiting.state === 'opening' ? <p className="spin">Opening the payment window…</p> : <>
+          {waiting.state === 'opening' ? <p className="spin">Opening the payment window…</p> : waiting.state === 'bank' ? <>
+            <h2>{waiting.opened ? 'Finish paying in your bank’s tab' : 'One more step: your bank'}</h2>
+            <p>{waiting.opened ? 'Your bank opened in a new tab.' : 'Your bank needs to confirm this payment. It opens in a new tab.'} <b>Keep this tab open:</b> your book is here, and your PDF downloads here when the payment goes through.</p>
+            <p><a className={waiting.opened ? 'plain' : 'go'} href={waiting.bank} target="_blank" rel="noopener" onClick={() => setWaiting((w) => ({ ...w, opened: true }))}>{waiting.opened ? 'Open the bank page again' : 'Continue to your bank'}</a> <button className="plain" onClick={() => setWaiting(null)}>I did not pay</button></p>
+          </> : <>
             <h2>{waiting.state === 'ready' ? 'Finish paying in the payment window' : waiting.state === 'closed' ? 'Did you pay?' : 'The payment window did not open'}</h2>
-            <p>{waiting.state === 'closed' ? 'If you did, your book unlocks here in a few seconds. If not, nothing was charged.' : waiting.state === 'expired' ? 'It was open for too long. Nothing was charged. Please start again.' : 'Your book unlocks here by itself when the payment goes through.'}</p>
+            <p>{waiting.state === 'closed' ? 'If you did, your book unlocks here in a few seconds. If not, nothing was charged.' : waiting.state === 'expired' ? 'It was open for too long. Nothing was charged. Please start again.' : 'Your PDF downloads here by itself when the payment goes through.'}</p>
             <p>{waiting.state === 'closed' && <button className="go" onClick={() => show(waiting)}>Open it again</button>} {waiting.state !== 'expired' && <a className="plain" href={waiting.url} target="_blank" rel="noopener">Pay in a new tab instead</a>} <button className="plain" onClick={() => setWaiting(null)}>{waiting.state === 'expired' ? 'Start again' : 'I did not pay'}</button></p>
           </>}
         </div>}
         {free && <>
-          {example ? <p>This is our made-up example, so its PDF is free. It is exactly what a buyer gets.</p> : <p className="good" role="status">Paid. Thank you! Make the PDF as often as you like with this chat file.</p>}
+          {example ? <p>This is our made-up example, so its PDF is free. It is exactly what a buyer gets.</p> : <p className="good" role="status">Paid. Thank you! You can make the PDF as often as you like with this chat file.</p>}
           {problem && <p className="bad" role="alert">{problem}</p>}
           {making && <div className="doing" role="status"><p>Making your PDF…</p><progress value={making.part} max="1" /><small>A long book can take a minute. Please keep this page open.</small></div>}
           {!making && !file && <button className="go full" onClick={make}>Make my PDF</button>}
-          {file && <><a className="go full" href={file.url} download={file.name}>Save the PDF ({num(Math.max(1, Math.round(file.mb)))} MB)</a>
+          {file && <><p>Your PDF is ready and should be in your downloads. If it is not, save it here.</p><a className="go full" href={file.url} download={file.name}>Save the PDF ({num(Math.max(1, Math.round(file.mb)))} MB)</a>
             <p>Next: <a href="/print-whatsapp-chat#shop">print it at a shop near you</a>, or keep it safe on your phone and computer. Changed something? <button className="text" onClick={() => setFile(null)}>Make it again</button></p></>}
         </>}
       </div>

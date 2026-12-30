@@ -5,7 +5,8 @@ const HOSTS = ['checkout.dodopayments.com', 'test.checkout.dodopayments.com'];
 export const isDodo = (url) => { try { return HOSTS.includes(new URL(url).hostname); } catch { return false; } };
 
 /**
- * Opens the window. `tell` hears: 'ready' (the form can be filled in), 'closed', 'done' (ask the server now), 'expired' and 'broken'.
+ * Opens the window. `tell` hears: 'ready' (the form can be filled in), 'closed', 'done' (ask the server now), 'expired', 'broken',
+ * and 'bank' with an address: the bank wants to show its own page. That page must never replace ours, because the chat lives only in this tab.
  * What the window says never unlocks a book. Only the server's own answer from Dodo does.
  */
 export function openWindow(url, mode, tell, here = location) {
@@ -18,13 +19,19 @@ export function openWindow(url, mode, tell, here = location) {
       else if (what === 'checkout.link_expired') tell('expired');
       else if (what === 'checkout.error') tell('broken');
       else if (what === 'checkout.redirect_requested') {
-        // After paying, Dodo wants to send the buyer to our "paid" page. The chat is open here, so we stay. A bank's page does have to open.
         const to = bankPage(data, here.origin);
-        if (to) here.assign(to); else tell('done');
+        if (to) tell('bank', to); else tell('done'); // not a bank: Dodo wants to show our "paid" page, and we stay here
       }
     },
   });
   DodoPayments.Checkout.open({ checkoutUrl: url, options: { manualRedirect: true } });
+}
+/** Opens the bank's page in a new tab. False if the browser did not allow it: then the buyer has to press a button. */
+export function openBank(url, open = (...a) => window.open(...a)) {
+  const tab = open('', '_blank');
+  if (!tab) return false;
+  tab.opener = null; tab.location.replace(url); // the bank's page gets no hold on ours
+  return true;
 }
 export const closeWindow = () => { if (DodoPayments.Checkout.isOpen()) DodoPayments.Checkout.close(); };
 

@@ -12,7 +12,7 @@ const LONG = 600; // pages: fine on a computer, slow on an older phone
 export function Make() {
   const engine = useRef(null), [wanted, showStep] = useState('open'), [busy, setBusy] = useState(null), [problem, setProblem] = useState('');
   const [chat, setChat] = useState(null), [book, setBook] = useState(null), [example, setExample] = useState(false), [out, setOut] = useState([]);
-  const [pick, setPick] = useState({ from: '', to: '', what: 'best', me: '' }), heading = useRef(null), leaving = useRef(false);
+  const [pick, setPick] = useState({ from: '', to: '', what: 'best', me: '' }), heading = useRef(null);
   const [id, setId] = useState(null), [paidFor, setPaidFor] = useState(null), [color, setColor] = useState(FIRST_COVER);
 
   const paid = !!id && paidFor === id; // paid for this very chat, not for one opened before it
@@ -48,7 +48,7 @@ export function Make() {
   useEffect(() => { if (step !== 'open') heading.current?.focus({ preventScroll: true }); scrollTo(0, 0); }, [step]);
   useEffect(() => {
     // The chat lives only in this tab, so closing it by mistake would mean starting again.
-    const warn = (e) => { if (!leaving.current && step !== 'open' && !example) e.preventDefault(); };
+    const warn = (e) => { if (step !== 'open' && !example) e.preventDefault(); };
     addEventListener('beforeunload', warn); return () => removeEventListener('beforeunload', warn);
   }, [step, example]);
 
@@ -78,7 +78,7 @@ export function Make() {
       {step === 'open' && <Open {...{ busy, problem, open, openExample }} />}
       {step === 'choose' && <Choose {...{ heading, chat, pick, setPick, engine, busy, problem, makeBook, example }} />}
       {step === 'read' && <Read {...{ heading, book, engine, out, takeOut, problem, example, color, paintCover }} mark={example || paid ? '' : MARK} paid={paid} next={() => setStep('get')} back={() => setStep('choose')} />}
-      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaidFor, leaving }} />}
+      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaidFor }} />}
     </main>
   </>;
 }
