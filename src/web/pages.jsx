@@ -15,7 +15,7 @@ export function Top({ small }) {
 }
 export const Foot = () => <footer className="foot">
   <p>{NAME} turns chats you export yourself into books. It is not connected with WhatsApp or Meta.</p>
-  <p className="links">{GUIDES.map(([p, t]) => <a key={p} href={p}>{t}</a>)}</p>
+  <p className="links">{GUIDES.map(([p, t, , lang]) => <a key={p} href={p} lang={lang}>{t}</a>)}</p>
   <p className="links"><a href="/privacy">Your chat and privacy</a><a href="/terms">Terms</a><a href="/refunds">Refunds</a><a href="/contact">Contact</a></p>
 </footer>;
 
@@ -32,6 +32,7 @@ const FIRST = [
 
 // The questions people ask Google about chat books, and ours. The same words go into the structured data.
 const HOME_QS = [
+  { q: 'What is a WhatsApp chat book?', a: 'It is your WhatsApp conversation set as the pages of a book: the messages, photos and emoji, in order, under their dates. Some people call it a message book or a conversation book. Here it is a PDF that you can read on a screen or print.' },
   { q: 'How do I make a WhatsApp chat book?', a: 'Export the chat from WhatsApp, open the file here and choose what goes in. The book is made in your browser in a few minutes, and you can read every page free before you pay.' },
   { q: 'Can I turn my WhatsApp chat into a book for free?', a: `You can read every page of your own book free, and download the example book free. The PDF of your own chat is ${PRICE}, paid once.` },
   { q: 'How much does a chat book cost?', a: `The PDF is ${PRICE}. If you want it on paper, the print shop you choose charges for printing and binding, so ask them for a quote.` },
@@ -116,7 +117,7 @@ export const Home = () => <>
 
     <section id="guides" aria-labelledby="guidesh">
       <h2 id="guidesh">Guides</h2>
-      <ul className="guides">{GUIDES.map(([p, t]) => <li key={p}><a href={p}>{t}</a></li>)}</ul>
+      <ul className="guides told">{GUIDES.map(([p, t, about, lang]) => <li key={p} lang={lang}><a href={p}>{t}</a><p>{about}</p></li>)}</ul>
     </section>
 
     <section aria-labelledby="private">

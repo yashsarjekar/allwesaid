@@ -116,6 +116,8 @@ aside { background: var(--card); border-radius: 22px; padding: 22px; } aside h2 
 .source { font-size: 14.5px; color: var(--soft); }
 .cta { margin: 40px 0 10px; background: var(--ink); color: #fff; border-radius: 20px; padding: 22px 22px 8px; } .cta h2 { margin-top: 0 !important; color: #fff; } .cta p { color: #f1eaf6; } .cta .act { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .cta .plain { color: #fff; border-color: #fff; text-decoration: none; display: inline-block; }
 .others ul, .guides { list-style: none; padding: 0; display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .others a, .guides a { display: inline-block; padding: 8px 0; font-weight: 600; }
+.told { gap: 20px 40px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } .told a { padding: 4px 0; } .told p { margin: 0; color: var(--soft); }
+.jump { margin: 18px 0 6px; } .jump ul { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 0 20px; } .jump li { margin: 0; } .jump a { display: inline-block; padding: 7px 0; }
 
 @media (max-width: 800px) {
   .watch { gap: 30px; } .watch .wide { display: none; } .watch .tall { display: block; max-width: 300px; margin: 0 auto; }

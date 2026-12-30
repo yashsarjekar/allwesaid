@@ -35,7 +35,8 @@ log = logging.getLogger("orders")
 STATES = json.loads((ROOT / "src/web/states.json").read_text())
 PAGES = {"/": "index.html", "/make": "make.html", "/privacy": "privacy.html", "/terms": "terms.html", "/refunds": "refunds.html",
          "/contact": "contact.html", "/print-whatsapp-chat": "print-whatsapp-chat.html", "/whatsapp-chat-to-pdf": "whatsapp-chat-to-pdf.html",
-         "/how-to-export-whatsapp-chat": "how-to-export-whatsapp-chat.html", "/whatsapp-chat-book-gift": "whatsapp-chat-book-gift.html"}
+         "/how-to-export-whatsapp-chat": "how-to-export-whatsapp-chat.html", "/whatsapp-chat-book-gift": "whatsapp-chat-book-gift.html",
+         "/whatsapp-chat-ka-print-kaise-nikale": "whatsapp-chat-ka-print-kaise-nikale.html"}
 MOVED = {"/print-it": "/print-whatsapp-chat"}  # old addresses, sent on for good (301)
 SELLING = {"pdf": {"/paid": "paid.html"}, "print": {"/order": "order.html"}}
 BOOK = r"[0-9a-f]{64}"

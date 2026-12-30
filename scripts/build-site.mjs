@@ -21,7 +21,7 @@ for (const name of Object.keys(pages)) {
     const head = [`<link rel="canonical" href="${attr(url)}">`, '<meta property="og:type" content="website">', `<meta property="og:site_name" content="${attr(offer.name)}">`,
       `<meta property="og:title" content="${attr(title)}">`, `<meta property="og:description" content="${attr(description)}">`, `<meta property="og:url" content="${attr(url)}">`,
       `<meta property="og:image" content="${attr(site)}/pictures/share.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-      '<meta property="og:image:alt" content="A WhatsApp chat turned into a book">', '<meta property="og:locale" content="en_IN">', '<meta name="twitter:card" content="summary_large_image">'];
+      '<meta property="og:image:alt" content="A WhatsApp chat turned into a book">', `<meta property="og:locale" content="${page.includes('<html lang="hi') ? 'hi_IN' : 'en_IN'}">`, '<meta name="twitter:card" content="summary_large_image">'];
     page = page.replace('</head>', `${head.join('\n')}\n</head>`);
     listed.push(url);
   }

@@ -19,7 +19,8 @@ BOOK = hashlib.sha256(b"a chat").hexdigest()
 OTHER = hashlib.sha256(b"another chat").hexdigest()
 ADMIN = ("owner", "a-long-test-password")
 SECRET = "whsec_" + base64.b64encode(b"sixteen byte key").decode()
-GUIDES = ("print-whatsapp-chat", "whatsapp-chat-to-pdf", "how-to-export-whatsapp-chat", "whatsapp-chat-book-gift")
+GUIDES = ("print-whatsapp-chat", "whatsapp-chat-to-pdf", "how-to-export-whatsapp-chat", "whatsapp-chat-book-gift",
+          "whatsapp-chat-ka-print-kaise-nikale")
 PAGES = ("index", "make", "paid", "privacy", "terms", "refunds", "contact", *GUIDES, "order", "404")
 
 
