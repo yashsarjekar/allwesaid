@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from server.app import make_app
 from server.payments import Dodo, PaymentError, dodo_webhook_is_real
 from server.settings import ROOT, Settings
-from server.store import tidy
+from server.store import Store, tidy
 
 BOOK = hashlib.sha256(b"a chat").hexdigest()
 OTHER = hashlib.sha256(b"another chat").hexdigest()
@@ -29,7 +29,7 @@ def settings(tmp_path, **more):
         (tmp_path / "dist" / f"{n}.html").write_text(f"<title>{n}</title>")
     (tmp_path / "dist" / "sitemap.xml").write_text("<urlset></urlset>")
     return Settings(**{"sell": "pdf", "data": tmp_path / "data", "site": tmp_path / "dist", "admin_password": ADMIN[1], "base_url": "http://testserver",
-                       "dodo_key": "", "dodo_product": "", "dodo_webhook_secret": SECRET, "trust_proxy": True} | more)
+                       "dodo_key": "", "dodo_product": "", "dodo_webhook_secret": SECRET, "payments": "test", "trust_proxy": True} | more)
 
 
 @pytest.fixture
@@ -147,8 +147,9 @@ class FakeDodo:
             paid = self.state["status"]
             return httpx.Response(200, json={"id": "cks_1", "payment_id": "pay_1" if paid else None, "payment_status": paid})
         if req.url.path == "/payments/pay_1":
-            return httpx.Response(200, json={"payment_id": "pay_1", "status": self.state["status"], "total_amount": 29900, "currency": "INR",
-                                             "checkout_session_id": self.state["session"], "product_cart": [{"product_id": self.state["product"], "quantity": 1}]})
+            return httpx.Response(200, json={"payment_id": "pay_1", "status": self.state["status"], "total_amount": self.state.get("total", 29900), "currency": "INR",
+                                             "checkout_session_id": self.state["session"], "customer": {"customer_id": "cus_1", "name": "Meera", "email": "meera@example.com", "phone_number": "+919876500000"},
+                                             "product_cart": [{"product_id": self.state["product"], "quantity": 1}]})
         return httpx.Response(404, json={"code": "NOT_FOUND", "message": "Meera 98765"})
 
 
@@ -161,7 +162,8 @@ def test_dodo_sale(tmp_path):
         sent = json.loads(fake.asked[0].content)
         assert sent["product_cart"] == [{"product_id": "pdt_book", "quantity": 1}] and sent["billing_address"] == {"country": "IN"} and sent["billing_currency"] == "INR"
         assert sent["cancel_url"] == sent["return_url"] + "&stopped=1"
-        assert sent["return_url"] == f"http://testserver/paid?ref={got['ref']}" and sent["metadata"] == {"ref": got["ref"]}
+        assert sent["return_url"] == f"http://testserver/paid?ref={got['ref']}" and sent["metadata"] == {"ref": got["ref"], "book": BOOK}
+        assert sent["feature_flags"] == {"allow_phone_number_collection": True, "require_phone_number": True} and got["mode"] == "test"
         assert fake.asked[0].headers["idempotency-key"] == got["ref"]
         c.post("/api/pdf/checkout", json={"book": OTHER})
         assert "billing_currency" not in json.loads(fake.asked[-1].content)
@@ -180,7 +182,11 @@ def test_dodo_sale(tmp_path):
         assert c.post("/api/dodo", content=body, headers=sign(body)).status_code == 200
         sale = c.app.state.store.sale(got["ref"])
         assert sale["payment"] == "pay_1" and sale["amount"] == 29900 and sale["currency"] == "INR"
-        assert "₹299.00" in c.get("/admin", auth=ADMIN).text
+        assert (sale["email"], sale["phone"]) == ("meera@example.com", "+919876500000")
+        page = c.get("/admin", auth=ADMIN).text
+        assert "₹299.00" in page and "meera@example.com" in page and "+919876500000" in page
+        for told in (c.get(f"/api/pdf/status/{got['ref']}").text, c.get(f"/api/pdf/book/{BOOK}").text):
+            assert "meera" not in told and "98765" not in told, "a buyer's details never leave the private page"
         assert c.get("/pay/pdf/cks_1").status_code == 404, "the stand-in page is gone once there are keys"
 
 
@@ -192,6 +198,84 @@ def test_dodo_down(tmp_path):
         assert c.app.state.store.all_sales() == [], "a checkout that never opened is not kept"
     with pytest.raises(PaymentError, match="^HTTPStatusError 500$"):
         dodo.check("cks_1")
+
+
+LIVE = {"payments": "live", "dodo_key": "dodo_live_x", "dodo_product": "pdt_book", "base_url": "https://allwesaid.com"}
+
+
+def test_going_live_needs_every_setting(tmp_path):
+    good = settings(tmp_path, **LIVE)
+    assert good.check() is good
+    for bad in ({"payments": "test"}, {"payments": "yes"}, {"dodo_key": "dodo_test_x"}, {"dodo_key": ""}, {"dodo_product": ""},
+                {"dodo_webhook_secret": ""}, {"base_url": "http://allwesaid.com"}, {"sell": "print"}):
+        with pytest.raises(SystemExit):
+            settings(tmp_path, **LIVE | bad).check()
+
+
+def test_live_pages_and_sales(tmp_path):
+    s, test, fake = settings(tmp_path, **LIVE), settings(tmp_path), FakeDodo()
+    for f in ("index", "make"):
+        (s.site / f"{f}.html").write_text('<html lang="en"><p class="testbar"><span>Test version: no real payments.</span></p><main>Book</main></html>')
+    assert str(Dodo("dodo_live_x", "p").http.base_url) == "https://live.dodopayments.com" and str(Dodo("dodo_test_x", "p").http.base_url) == "https://test.dodopayments.com"
+    dodo = Dodo("dodo_live_x", "pdt_book", httpx.Client(base_url="https://live.dodopayments.com", transport=httpx.MockTransport(fake)))
+    with TestClient(make_app(test), follow_redirects=False) as c:
+        assert "Test version" in c.get("/").text and "data-pay" not in c.get("/").text
+        c.post(buy(c)["url"] + "/pay")  # unlocked by a pretend payment
+    with TestClient(make_app(s, pdf_payments=dodo)) as c:
+        for path in ("/", "/make"):
+            assert "Test version" not in c.get(path).text and '<html data-pay="live" lang="en">' in c.get(path).text and "Book" in c.get(path).text
+        assert c.get(f"/api/pdf/book/{BOOK}").json() == {"paid": False}, "a test payment never opens a book once payments are live"
+        assert buy(c)["mode"] == "live"
+        fake.state.update(status="succeeded")
+        assert c.get(f"/api/pdf/book/{BOOK}").json()["paid"]
+        assert "This is real money" in c.get("/admin", auth=ADMIN).text
+
+
+def test_a_free_order_with_a_discount_code_counts_as_paid():
+    fake = FakeDodo()
+    fake.state.update(status="succeeded", total=0)
+    dodo = Dodo("dodo_test_x", "pdt_book", httpx.Client(base_url="https://test.dodopayments.com", transport=httpx.MockTransport(fake)))
+    assert dodo.check("cks_1")["amount"] == 0
+
+
+def test_only_the_book_maker_may_show_the_payment_window(site):
+    rule = lambda path: site.get(path).headers["content-security-policy"]
+    assert "frame-src https:" in rule("/make") and "frame-ancestors 'none'" in rule("/make") and "script-src 'self' 'wasm-unsafe-eval';" in rule("/make")
+    for path in ("/", "/paid", "/terms", "/admin", "/nothing"):
+        assert "frame-src 'none'" in rule(path), path
+
+
+def test_where_visits_come_from(site):
+    say = lambda **x: site.post("/api/event", json=x).status_code
+    assert say(what="visit") == say(what="visit", source="youtube") == say(what="chat_opened", source="youtube") == 204
+    assert say(what="visit", source="my-own-name") == 422
+    assert site.app.state.store.totals() == {"visit": 2, "visit:youtube": 1, "chat_opened": 1, "chat_opened:youtube": 1}
+    assert "youtube" in site.get("/admin", auth=ADMIN).text
+
+
+def test_sales_can_be_rebuilt_from_dodo(tmp_path, database):
+    spec = importlib.util.spec_from_file_location("restore_sales", ROOT / "scripts/restore-sales.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    pay = lambda n, meta, money="INR": {"payment_id": f"pay_{n}", "status": "succeeded", "total_amount": 29900, "currency": money, "created_at": "2027-01-05T10:00:00Z",
+                                        "checkout_session_id": f"cks_{n}", "customer": {"email": "meera@example.com"}, "metadata": meta}
+    first = [pay(n, {}) for n in range(99)] + [pay(100, {"ref": "AAAA2222", "book": BOOK})]
+    pages = {"0": first, "1": [pay(101, {"ref": "BBBB3333", "book": OTHER}, "USD"), pay(102, {"ref": "x", "book": "'; DROP"})]}
+
+    def answer(r):
+        assert r.url.params["status"] == "succeeded" and r.url.params["product_id"] == "pdt_book"
+        return httpx.Response(200, json={"items": pages[r.url.params["page_number"]]})
+    dodo = Dodo("dodo_live_x", "pdt_book", httpx.Client(base_url="https://live.dodopayments.com", transport=httpx.MockTransport(answer)))
+    st = Store(database, tmp_path / "data")
+    try:
+        added, there, unknown = tool.restore(st, dodo)
+        assert (added, there, len(unknown)) == (2, 0, 100)
+        assert tool.restore(st, dodo)[:2] == (0, 2), "running it again changes nothing"
+        back = st.sales_for(BOOK, "dodo-live")[0]
+        assert (back["ref"], back["payment"], back["email"], back["country"]) == ("AAAA2222", "pay_100", "meera@example.com", "IN") and back["paid_at"] == 1799143200
+        assert st.sale("BBBB3333")["country"] == ""
+    finally:
+        st.close()
 
 
 def test_only_test_keys():
@@ -242,7 +326,7 @@ def test_the_dodo_checker():
     wrong = tool.check("dodo_test_x", "pdt_book", dodo(5382))
     assert not wrong[0][0] and "INR 352.82" in wrong[0][1], "tax on top of the price is noticed"
     assert "does not accept" in tool.check("dodo_test_x", "pdt_book", dodo(0, 401))[0][1]
-    assert "not a test key" in tool.check("dodo_live_x", "pdt_book")[0][1]
+    assert "not a Dodo key" in tool.check("my-key", "pdt_book")[0][1]
 
 
 def test_the_log_says_why_without_the_buyer(tmp_path, caplog):

@@ -1,9 +1,9 @@
-"""Checks a Dodo test key and product before you put them on the server. Nothing is charged and nothing is saved.
+"""Checks a Dodo key and product, test or live, before you put them on the server. Nothing is charged and nothing is saved.
 
     .venv/bin/python scripts/check-dodo.py
 
 It asks for the key without showing it, then asks Dodo what a buyer in India and a buyer in the USA would pay.
-Last, it opens one test checkout with exactly the request the website sends, and leaves it unpaid.
+Last, it opens one checkout with exactly the request the website sends, and leaves it unpaid.
 """
 import getpass
 import json
@@ -16,7 +16,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from server.payments import Dodo, PaymentError  # noqa: E402
+from server.payments import DODO_LIVE, DODO_TEST, Dodo, PaymentError  # noqa: E402
 
 OFFER = json.loads((ROOT / "offer.json").read_text())
 PDF = OFFER["pdf"]
@@ -25,9 +25,10 @@ SHOULD_BE = (("India", "IN", "INR", PDF["inr"]), ("USA", "US", "USD", PDF["usd"]
 
 def check(key, product, http=None):
     """Gives back a list of (is it fine, what to say)."""
-    if not key.startswith("dodo_test_"):
-        return [(False, "This is not a test key. It must start with dodo_test_. Switch Dodo to test mode and make one there.")]
-    http = http or httpx.Client(base_url="https://test.dodopayments.com", timeout=20)
+    if not key.startswith(("dodo_test_", "dodo_live_")):
+        return [(False, "This is not a Dodo key. It must start with dodo_test_ or dodo_live_.")]
+    live = key.startswith("dodo_live_")
+    http = http or httpx.Client(base_url=DODO_LIVE if live else DODO_TEST, timeout=20)
     http.headers["Authorization"] = f"Bearer {key}"
     said, replies = [], []
     for place, country, currency, price in SHOULD_BE:
@@ -41,7 +42,7 @@ def check(key, product, http=None):
         if r.status_code == 403:
             return [(False, "The key works but may not do this. Make a new one with write access.")]
         if r.status_code == 404:
-            return [(False, "Dodo does not know this product in test mode. Check the product id.")]
+            return [(False, f"Dodo does not know this product in {'live' if live else 'test'} mode. Check the product id.")]
         if r.status_code != 200:
             said.append((False, f"{place}: Dodo answered {r.status_code}: {r.text[:200]}"))
             continue
@@ -62,7 +63,7 @@ def check(key, product, http=None):
 
 if __name__ == "__main__":
     product = os.environ.get("DODO_PRODUCT_ID") or input("Product id (starts with pdt_): ").strip()
-    key = os.environ.get("DODO_API_KEY") or getpass.getpass("Test API key (stays hidden while you paste): ").strip()
+    key = os.environ.get("DODO_API_KEY") or getpass.getpass("API key (stays hidden while you paste): ").strip()
     result = check(key, product)
     for fine, words in result:
         print("OK  " if fine else "FIX ", words)

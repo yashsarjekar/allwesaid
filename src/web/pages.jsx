@@ -1,12 +1,12 @@
 // The pages that are only for reading. They are turned into plain HTML when the site is built.
 import { GUIDES, SITE, Schema, faqData } from './seo.jsx';
-import { NAME, OFFER, rupees } from './site.js';
+import { ASKS, NAME, OFFER, isLive, rupees } from './site.js';
 
 const PRICE = `${rupees(OFFER.pdf.inr)} in India, $${OFFER.pdf.usd} elsewhere`;
 
 export function Top({ small }) {
   return <>
-    <p className="testbar"><span data-nosnippet="">Test version: no real payments.</span></p>
+    {!isLive() && <p className="testbar"><span data-nosnippet="">Test version: no real payments.</span></p>}
     <header className={`top ${small ? 'small' : ''}`}>
       <a className="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32" />{NAME}</a>
       {!small && <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#price">Price</a><a href="/#guides">Guides</a></nav>}
@@ -77,12 +77,15 @@ export const Home = () => <>
 
     <section id="how" aria-labelledby="howh">
       <h2 id="howh">How it works</h2>
+      <div className="watch">
+      <video controls muted playsInline preload="none" poster="/pictures/demo.jpg" width="720" height="1280" aria-label="A 38 second video without sound: the example chat is opened, a cover colour is picked, the pages are read, one message is taken out and the PDF is saved"><source src="/pictures/demo.mp4" type="video/mp4" /></video>
       <ol className="steps">
         <li><h3>Export the chat</h3><p>WhatsApp can save any chat as a file. It takes a minute or two.</p></li>
         <li><h3>Choose what goes in</h3><p>Keep every message, or let us find the photos, long messages and big days from each month.</p></li>
         <li><h3>Read your book</h3><p>See every page free. Tap any message to take it out.</p></li>
         <li><h3>Pay once, download</h3><p>Save the PDF on your phone and computer. Print it if you like.</p></li>
       </ol>
+      </div>
     </section>
 
     <section id="price" className="price" aria-labelledby="priceh">
@@ -148,13 +151,14 @@ export const Privacy = () => <><Top small /><main className="read">
   <ul>
     <li><b>A code made from your chat</b>, called a fingerprint. It is the same every time you open the same chat file, so we can tell that a book is paid for without seeing it. It cannot be turned back into your messages.</li>
     <li><b>A record of each payment:</b> its number, the date, the amount, the currency and whether you are in India. Kept for our accounts.</li>
-    <li><b>Plain totals</b> of visits, chats opened, books previewed, payments and PDFs made. No names, and nothing from your chat.</li>
+    <li><b>Your {ASKS},</b> when a payment goes through. You type this in the payment window, and Dodo Payments passes it to us. We use it only to help you with this purchase, such as finding your payment. We do not send adverts or give it to anyone else. Ask us and we erase it from our records.</li>
+    <li><b>Plain totals</b> of visits, chats opened, books previewed, payments and PDFs made, and which kind of place visits came from, such as YouTube or Google. No names, and nothing from your chat.</li>
   </ul>
   <p>Unpaid payment attempts are erased after about 24 hours.</p>
   <h2>Where it is kept</h2>
   <p>The website and these records run on Railway, a hosting company, on computers in Singapore. Like any web host, it handles your internet address when you visit. We use that address only to stop too many repeated requests. It stays in the server’s memory and is never saved with your payment.</p>
   <h2>The payment company</h2>
-  <p>Payments are handled by Dodo Payments, which sells the book on our behalf. It receives your email, your country and your card or UPI details, and keeps them under its own privacy policy. We do not see your card details. When it sends you back to our website, your email can be part of the address. We do not save it, and our page removes it from the address. If you ask us for help, we can look up your payment and email in our Dodo account.</p>
+  <p>Payments are handled by Dodo Payments, which sells the book on our behalf. Its payment window opens on top of our page. It receives your {ASKS}, your country and your card or UPI details, and keeps them under its own privacy policy. We do not see your card details. We send it the code made from your chat along with the payment, so that a lost payment record can be restored. If you ask us for help, we can look up your payment in our Dodo account.</p>
   <h2>The other person in the chat</h2>
   <p>Their words are in your book too. Please share or print it only if you think they would be happy with that.</p>
   <p><a className="go" href="/make">Make your book</a></p>

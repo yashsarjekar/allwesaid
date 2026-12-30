@@ -81,14 +81,18 @@ def admin_pages(app, store, s, limits, visitor):
         steps += (("pay_started", "payments started"), ("paid", "paid"), ("downloaded", "PDFs made")) if s.sell == "pdf" else (("order_started", "orders started"), ("paid", "paid"))
         numbers = "".join(f"<li><b>{t.get(k, 0):,}</b>{label}</li>" for k, label in steps)
         sales = [x for x in store.all_sales() if x["paid_at"]]
-        rows = "".join(f"<tr><td>{e(x['ref'])}</td><td>{day(x['paid_at'])}</td><td>{'India' if x['country'] == 'IN' else 'Elsewhere'}</td><td>{e(money(x))}</td><td>{e(x['payment'])}</td></tr>" for x in sales[:300])
-        body = (f"<h2>PDFs sold</h2><table><tr><th>Number</th><th>Paid</th><th>Buyer</th><th>Amount</th><th>Payment</th></tr>{rows}</table>" if rows
+        rows = "".join(f"<tr><td>{e(x['ref'])}</td><td>{day(x['paid_at'])}</td><td>{'India' if x['country'] == 'IN' else 'Elsewhere'}</td><td>{e(money(x))}{'' if x['pay_with'] == 'dodo-live' else ' (test)'}</td><td>{e(x['email'])}<br>{e(x['phone'])}</td><td>{e(x['payment'])}</td></tr>" for x in sales[:300])
+        body = (f"<h2>PDFs sold</h2><table><tr><th>Number</th><th>Paid</th><th>Buyer</th><th>Amount</th><th>Email and phone</th><th>Payment</th></tr>{rows}</table>" if rows
                 else "<article>No PDFs sold yet.</article>") if s.sell == "pdf" else ""
+        came = sorted(((k[6:], n) for k, n in t.items() if k.startswith("visit:")), key=lambda x: -x[1])
+        if came:
+            steps = "".join(f"<tr><td>{e(k)}</td><td>{n:,}</td>" + "".join(f"<td>{t.get(f'{w}:{k}', 0):,}</td>" for w in ("chat_opened", "book_read", "downloaded")) + "</tr>" for k, n in came)
+            body += f"<h2>Where visits came from</h2><table><tr><th>From</th><th>Visits</th><th>Chats opened</th><th>Books previewed</th><th>PDFs made</th></tr>{steps}</table>"
         if s.sell == "print" or orders:
             real, waiting = [o for o in orders if o["step"] != "new"], [o for o in orders if o["step"] == "new"]
             body += "<h2>Printed books</h2>" + ("".join(map(card, real[:200])) or "<article>No paid orders yet.</article>")
             body += f"<h2>Not paid yet</h2><p class='muted'>Erased after {s.hold_hours} hours.</p>" + "".join(map(card, waiting[:50])) if waiting else ""
-        return HTMLResponse(f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><meta name=robots content=noindex><title>Sales</title><style>{CSS}</style><main><h1>Sales</h1><p class=muted>Test mode. No real money has moved. Refunds are made in the payment company's dashboard.</p><ul class=n>{numbers}</ul>{body}</main>")
+        return HTMLResponse(f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><meta name=robots content=noindex><title>Sales</title><style>{CSS}</style><main><h1>Sales</h1><p class=muted>{'Live payments are on. This is real money.' if s.payments == 'live' else 'Test mode. No real money has moved.'} Refunds are made in the payment company's dashboard.</p><ul class=n>{numbers}</ul>{body}</main>")
 
     @app.get("/admin/{order_id}/{part}.pdf")
     def download(order_id: str, part: str, request: Request, authorization: Annotated[str, Header()] = ""):

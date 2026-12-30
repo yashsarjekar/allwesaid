@@ -78,7 +78,7 @@ export function Make() {
       {step === 'open' && <Open {...{ busy, problem, open, openExample }} />}
       {step === 'choose' && <Choose {...{ heading, chat, pick, setPick, engine, busy, problem, makeBook, example }} />}
       {step === 'read' && <Read {...{ heading, book, engine, out, takeOut, problem, example, color, paintCover }} mark={example || paid ? '' : MARK} paid={paid} next={() => setStep('get')} back={() => setStep('choose')} />}
-      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaidFor }} />}
+      {step === 'get' && <Buy {...{ heading, book, engine, example, id, paid, setPaidFor, leaving }} />}
     </main>
   </>;
 }

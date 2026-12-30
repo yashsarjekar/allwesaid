@@ -27,6 +27,8 @@ CREATE INDEX IF NOT EXISTS by_link ON orders(link);
 CREATE TABLE IF NOT EXISTS sales (
   ref TEXT PRIMARY KEY, book TEXT NOT NULL, country TEXT, pay_with TEXT, session TEXT, url TEXT,
   created DOUBLE PRECISION NOT NULL, paid_at DOUBLE PRECISION, payment TEXT, amount INTEGER, currency TEXT);
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS phone TEXT;
 CREATE INDEX IF NOT EXISTS sales_by_book ON sales(book);
 CREATE INDEX IF NOT EXISTS sales_by_session ON sales(session);
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, what));
@@ -150,11 +152,19 @@ class Store:
         with self.db() as db:
             db.execute(f"UPDATE sales SET {','.join(f'{k}=%s' for k in new)} WHERE ref=%s", [*new.values(), ref])
 
-    def sale_paid(self, ref, payment, amount, currency):
+    def sale_paid(self, ref, payment, amount, currency, email=None, phone=None):
         """True only the first time, so a payment told to us twice is counted once."""
         with self.db() as db:
-            return db.execute("UPDATE sales SET paid_at=%s, payment=%s, amount=%s, currency=%s WHERE ref=%s AND paid_at IS NULL",
-                              (time.time(), payment, amount, currency, ref)).rowcount == 1
+            return db.execute("UPDATE sales SET paid_at=%s, payment=%s, amount=%s, currency=%s, email=%s, phone=%s WHERE ref=%s AND paid_at IS NULL",
+                              (time.time(), payment, amount, currency, email, phone, ref)).rowcount == 1
+
+    def restore_sale(self, ref, book, country, pay_with, session, when, payment, amount, currency, email, phone):
+        """Puts back a sale that Dodo knows and this table does not. Never changes a row that is already paid."""
+        with self.db() as db:
+            return db.execute("""INSERT INTO sales (ref, book, country, pay_with, session, created, paid_at, payment, amount, currency, email, phone)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (ref) DO UPDATE SET paid_at=EXCLUDED.paid_at, payment=EXCLUDED.payment,
+                amount=EXCLUDED.amount, currency=EXCLUDED.currency, email=EXCLUDED.email, phone=EXCLUDED.phone WHERE sales.paid_at IS NULL""",
+                              (ref, book, country, pay_with, session, when, when, payment, amount, currency, email, phone)).rowcount == 1
 
     def erase_sale(self, ref):
         with self.db() as db:

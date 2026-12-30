@@ -13,6 +13,7 @@
     "test": "vitest run && .venv/bin/python -m pytest -q"
   },
   "dependencies": {
+    "dodopayments-checkout": "2.3.0",
     "emoji-regex": "^11.0.0",
     "fflate": "^0.8.4",
     "harfbuzzjs": "^1.6.4",

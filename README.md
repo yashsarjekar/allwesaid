@@ -2,7 +2,7 @@
 
 Turns an exported WhatsApp chat into a book. The buyer makes, reads and downloads the book on their own device. The chat is never sent to the server: only a fingerprint of it, so a payment can be tied to one chat.
 
-**Status, 20 December 2026:** the PDF version works in test mode on this Mac, with a stand-in payment page. Nothing is online. The server refuses live Dodo and Razorpay keys. Dodo has only been tried with made-up answers shaped like its documentation. The printed book is switched off but kept (see the end). The trademark of the name has not been checked (see `../docs/names.md`).
+**Status, 30 December 2026:** the PDF version is online at allwesaid.com in test mode. Dodo has approved the account for live payments. Real money moves only after the steps in “Go live” below. The printed book is switched off but kept (see the end). The trademark of the name has not been checked (see `../docs/names.md`).
 
 ## Set up
 
@@ -31,7 +31,8 @@ Sales and totals are kept in PostgreSQL. `npm run site` uses the database `allwe
 |---|---|
 | `DATABASE_URL` | The PostgreSQL address. The server does not start without it. It holds a password, so treat it like one |
 | `ADMIN_PASSWORD` | Opens `/admin`. At least 12 characters |
-| `DODO_API_KEY` | Test key only, starting with `dodo_test_` |
+| `PAYMENTS` | `test` (the default) or `live`. The server starts only if the key belongs to the same side |
+| `DODO_API_KEY` | Starts with `dodo_test_`, or `dodo_live_` with `PAYMENTS=live` |
 | `DODO_PRODUCT_ID` | The product you made in Dodo (below) |
 | `DODO_WEBHOOK_SECRET` | Starts with `whsec_`. Lets Dodo report a payment to `/api/dodo` (event `payment.succeeded`) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Printed books only. Test keys starting with `rzp_test_` |
@@ -48,6 +49,10 @@ The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`
 
 The plan, with every question mapped to one page, is in `../docs/seo-plan.md`. Each guide in `src/web/guides.jsx` answers the questions people ask Google, and the same answers go into its structured data. The build adds a canonical address and a share preview to every page that may be listed, and writes `dist/sitemap.xml`. The share picture is `public/pictures/share.jpg`; draw it again with `.venv/bin/python scripts/make-share.py` after changing the cover.
 
+## Where visitors come from
+
+Add `?from=` to links you post: `yt`, `ig`, `x`, `li`, `rd`, `wa`, `ph`, `hn` or `fb`, such as `https://allwesaid.com/?from=yt`. Google, Bing and the same sites are recognised without it. `/admin` shows visits, chats opened, books previewed and PDFs made for each. Only totals are kept.
+
 ## Set up Dodo Payments (you do this, in test mode)
 
 1. Create the account yourself at dodopayments.com and stay in **test mode**.
@@ -56,14 +61,39 @@ The plan, with every question mapped to one page, is in `../docs/seo-plan.md`. E
 4. Check the key and prices: `.venv/bin/python scripts/check-dodo.py`. It asks for the key without showing it and charges nothing.
 5. Run with `DODO_API_KEY`, `DODO_PRODUCT_ID` and `DODO_WEBHOOK_SECRET` set. Pay with Dodo's test card `4242 4242 4242 4242`, or UPI `success@upi` in India. A chat unlocked with the stand-in page has to be paid for again, and so will a test payment once real payments are on.
 
+## Go live (you do this)
+
+Dodo's test and live sides share nothing: the product, key and webhook must all be made again in **Live mode**.
+
+1. In Live mode, make the same product as above: $9 USD, **Tax Inclusive Pricing on**, India ₹299.
+2. Make a live API key, and a webhook for `https://allwesaid.com/api/dodo` with the event `payment.succeeded`.
+3. Run `.venv/bin/python scripts/check-dodo.py` with the live key and product. Go on only if every line says OK.
+4. In Railway, change `PAYMENTS` to `live` and set the live `DODO_API_KEY`, `DODO_PRODUCT_ID` and `DODO_WEBHOOK_SECRET`, all **in one deploy**. If one is missing or from the wrong side, the server refuses to start and says why in the log.
+5. The yellow test bar goes away by itself. Buy one book with a 100% discount code, then turn the code off. Dodo does not refund test purchases made in live mode.
+
+To go back, set `PAYMENTS` to `test` with the three test values. Test sales never open a book in live mode, and the other way round.
+
+## If the sales table is lost
+
+Each payment carries the chat's fingerprint in Dodo's records, so the table can be rebuilt:
+
+    DATABASE_URL="..." .venv/bin/python scripts/restore-sales.py
+
+It asks for the key, adds only what is missing, and can be run again safely. Payments made before 30 December 2026 carried no fingerprint, so it lists those and leaves them out.
+
+## Erase a buyer's email and phone
+
+The privacy page promises this to anyone who asks. In DBeaver, with their payment number: `UPDATE sales SET email = NULL, phone = NULL WHERE ref = 'ABCD2345';` Their payment stays, so their book still opens. Dodo keeps its own copy.
+
 Before Dodo approves live payments it checks the website: a published HTTPS address, what is sold and its price, terms, privacy, a refund policy and a contact address. The refund rules are decided (20 December 2026: you chose to keep the drafted ones). The terms page was finished on 24 December 2026. It has not been checked by a lawyer.
 
 ## How a sale works
 
 1. The buyer opens their chat. The browser makes a fingerprint of it (SHA-256) and asks `/api/pdf/book/…` whether it was paid before.
-2. **Pay** opens Dodo's checkout in a new tab, so the chat stays open in the first one.
-3. Dodo sends the buyer to `/paid`. That page asks the server, the server asks Dodo, and the first tab is told through the browser (BroadcastChannel). The first tab also asks every few seconds.
-4. The buyer presses **Make my PDF**. It is made on their device, without the preview's watermark.
+2. **Pay** opens Dodo's payment window on top of the page (`src/web/dodo.js`), because the chat lives only in that tab. A link offers a new tab instead, for example for Apple Pay, which the window does not support.
+3. The page asks the server every few seconds, and at once when the window reports something. The server asks Dodo. What the window says never unlocks a book. `/paid` is only for buyers who used a new tab, or whose bank took over the tab.
+4. The email and phone number that Dodo collected are saved with the sale. Dodo shows the phone field only when it is required; set `"phone": "off"` in `offer.json` to stop asking.
+5. The buyer presses **Make my PDF**. It is made on their device, without the preview's watermark.
 
 A buyer who closed the tab opens the same chat file again, and it opens as paid. The PDF is made on the buyer's device, so a skilled person could get around the payment. That is accepted.
 
@@ -132,6 +162,7 @@ On the phone, open `http://` followed by that address and `:4180`. While it runs
 | `src/core/paint.js` | Draws the same pages on screen |
 | `src/web/` | The website (React) |
 | `src/web/guides.jsx`, `src/web/seo.jsx` | The guides, and what search engines read |
+| `scripts/restore-sales.py` | Rebuilds the sales table from Dodo's records |
 | `scripts/build-site.mjs` | Builds the site and writes each page as plain HTML |
 | `src/core/sha256.js` | The chat fingerprint |
 | `src/web/buy.jsx`, `src/web/paid.jsx` | Paying and downloading |

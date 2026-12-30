@@ -39,8 +39,13 @@ PAGES = {"/": "index.html", "/make": "make.html", "/privacy": "privacy.html", "/
 MOVED = {"/print-it": "/print-whatsapp-chat"}  # old addresses, sent on for good (301)
 SELLING = {"pdf": {"/paid": "paid.html"}, "print": {"/order": "order.html"}}
 BOOK = r"[0-9a-f]{64}"
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; "
+       "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 LOOSE = ("emoji.json", "icon.svg", "example-chat.zip", "sitemap.xml")
 WWW = "www." + OFFER["site"].removeprefix("https://")
+# Where a visit came from. A short fixed list, so nobody can fill the table with made-up names.
+FROM = Literal["", "youtube", "instagram", "x", "linkedin", "reddit", "whatsapp", "producthunt", "hackernews", "facebook", "google", "bing", "other"]
+TESTBAR = re.compile(r'<p class="testbar">.*?</p>', re.S)
 EVENTS = Literal["visit", "chat_opened", "book_read", "order_started", "downloaded", "example_downloaded"]
 
 
@@ -125,6 +130,7 @@ class Checkout(BaseModel):
 
 class Event(BaseModel):
     what: EVENTS
+    source: FROM = ""
 
 
 class Limits:
@@ -182,7 +188,14 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
             if status == 404:
                 return HTMLResponse("<h1>Page not found</h1>", 404)
             return HTMLResponse("<h1>The pages are not built yet</h1><p>Run <code>npm run build</code>.</p>", 503)
-        return HTMLResponse(f.read_text("utf-8"), status)
+        text = f.read_text("utf-8")
+        if s.payments == "live":  # the pages are built with the yellow test bar; real payments take it away
+            text = TESTBAR.sub("", text).replace("<html ", '<html data-pay="live" ', 1)
+        r = HTMLResponse(text, status)
+        if name == "make.html":
+            # Dodo's payment window opens inside this page. A bank may show its own page in that window, at an address we cannot know.
+            r.headers["Content-Security-Policy"] = CSP.replace("frame-src 'none'", "frame-src https:")
+        return r
 
     @app.exception_handler(WebError)
     async def web_error(request, e):
@@ -222,7 +235,7 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         if not s.search_open:
             h["X-Robots-Tag"] = "noindex"  # nothing is listed by search engines before launch
         # The text engine is WebAssembly, which needs its own permission here.
-        h.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+        h.setdefault("Content-Security-Policy", CSP)
         if s.base_url.startswith("https://"):
             h["Strict-Transport-Security"] = "max-age=31536000"
         path = request.url.path
@@ -238,6 +251,8 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
     def event(e: Event, request: Request):
         limits.ask(visitor(request), "event", 60, 600)
         store.count(e.what)
+        if e.source:
+            store.count(f"{e.what}:{e.source}")
         return Response(status_code=204)
 
     # ---- the PDF ----
@@ -256,14 +271,14 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
             limits.ask(visitor(request), "checkout", 20, 3600)
             ref = store.add_sale(c.book, c.country, pdfpay.name)
             try:
-                session, url = pdfpay.create(ref, c.country, f"{s.base_url}/paid?ref={ref}")
+                session, url = pdfpay.create(ref, c.country, f"{s.base_url}/paid?ref={ref}", c.book)
             except PaymentError as e:
                 store.erase_sale(ref)
                 log.error("payment page: %s", e)
                 raise HTTPException(502, "The payment page did not open. Nothing was charged. Please try again.") from None
             store.set_sale(ref, session=session, url=url)
             store.count("pay_started")
-            return {"ref": ref, "url": url}
+            return {"ref": ref, "url": url, "mode": s.payments}
 
         @app.get("/api/pdf/status/{ref}")
         def sale_status(ref: str, request: Request):

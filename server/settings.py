@@ -28,6 +28,7 @@ class Settings:
     dodo_key: str = field(default_factory=lambda: env("DODO_API_KEY", ""))
     dodo_product: str = field(default_factory=lambda: env("DODO_PRODUCT_ID", ""))
     dodo_webhook_secret: str = field(default_factory=lambda: env("DODO_WEBHOOK_SECRET", ""))
+    payments: str = field(default_factory=lambda: env("PAYMENTS", "test"))  # "live" takes real money, and needs a live key
     # Set to 1 only behind a host such as Railway that writes the visitor's address in X-Real-IP.
     trust_proxy: bool = field(default_factory=lambda: env("TRUST_PROXY") == "1")
     search_open: bool = field(default_factory=lambda: env("SEARCH") == "open")  # let search engines list the site
@@ -51,8 +52,18 @@ class Settings:
             raise SystemExit("This version takes test payments only. RAZORPAY_KEY_ID must start with rzp_test_.")
         if self.admin_password and len(self.admin_password) < 12:
             raise SystemExit("ADMIN_PASSWORD must have at least 12 characters.")
-        if self.dodo_key and not self.dodo_key.startswith("dodo_test_"):
-            raise SystemExit("This version takes test payments only. DODO_API_KEY must start with dodo_test_.")
+        if self.payments not in ("test", "live"):
+            raise SystemExit("PAYMENTS must be test or live.")
+        # Two settings must agree before real money can move, so one pasted key is never enough.
+        if self.dodo_key and not self.dodo_key.startswith(f"dodo_{self.payments}_"):
+            raise SystemExit(f"PAYMENTS is {self.payments}, so DODO_API_KEY must start with dodo_{self.payments}_.")
+        if self.payments == "live":
+            if not (self.dodo_key and self.dodo_product and self.dodo_webhook_secret):
+                raise SystemExit("Live payments need DODO_API_KEY, DODO_PRODUCT_ID and DODO_WEBHOOK_SECRET, all from Dodo's live mode.")
+            if not self.base_url.startswith("https://"):
+                raise SystemExit("Live payments need BASE_URL to start with https://.")
+            if self.sell != "pdf":
+                raise SystemExit("Only the PDF can be sold with live payments.")
         if self.dodo_key and not self.dodo_product:
             raise SystemExit("Set DODO_PRODUCT_ID too: the product you made in Dodo's dashboard.")
         if self.dodo_webhook_secret and not self.dodo_webhook_secret.startswith("whsec_"):
