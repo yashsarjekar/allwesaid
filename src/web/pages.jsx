@@ -43,6 +43,8 @@ const HOME_QS = [
   { q: 'Do I need the other person’s permission?', a: 'They wrote half of this book. If it is a gift, think about whether they would be happy to see it on paper, and take out anything they would not want there.' },
 ];
 
+const SHOWS = 'A 40 second video without sound: the example chat is opened, a cover colour is picked, the pages are read, one message is taken out and the PDF is saved';
+
 export const Home = () => <>
   <div className="hero">
     <Top />
@@ -78,7 +80,9 @@ export const Home = () => <>
     <section id="how" aria-labelledby="howh">
       <h2 id="howh">How it works</h2>
       <div className="watch">
-      <video controls muted playsInline preload="none" poster="/pictures/demo.jpg" width="720" height="1280" aria-label="A 38 second video without sound: the example chat is opened, a cover colour is picked, the pages are read, one message is taken out and the PDF is saved"><source src="/pictures/demo.mp4" type="video/mp4" /></video>
+      {/* The same story twice: recorded on a computer for wide screens, on a phone for narrow ones. The style sheet shows one, and nothing loads until it is played. */}
+      <video className="wide" controls muted playsInline preload="none" poster="/pictures/demo-wide.jpg" width="1600" height="900" aria-label={SHOWS}><source src="/pictures/demo-wide.mp4" type="video/mp4" /></video>
+      <video className="tall" controls muted playsInline preload="none" poster="/pictures/demo.jpg" width="720" height="1280" aria-label={SHOWS}><source src="/pictures/demo.mp4" type="video/mp4" /></video>
       <ol className="steps">
         <li><h3>Export the chat</h3><p>WhatsApp can save any chat as a file. It takes a minute or two.</p></li>
         <li><h3>Choose what goes in</h3><p>Keep every message, or let us find the photos, long messages and big days from each month.</p></li>

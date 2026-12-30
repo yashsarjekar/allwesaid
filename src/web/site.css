@@ -45,8 +45,7 @@ main > section.wide { padding-left: 0; padding-right: 0; } .lead { padding: 0 va
 .shots img { flex: none; width: min(300px, 72vw); background: #fff; border-radius: 3px; box-shadow: 0 1px 2px #2c1a4026, 0 12px 26px #2c1a4021; scroll-snap-align: start; }
 .steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
 .steps li { counter-increment: s; border-top: 3px solid var(--ink); padding-top: 14px; } .steps h3::before { content: counter(s) '. '; } .steps p { color: var(--soft); margin: 0; }
-.watch { display: grid; grid-template-columns: 300px 1fr; gap: 30px 64px; align-items: center; } .watch .steps { grid-template-columns: 1fr; gap: 26px; max-width: 520px; }
-.watch video { display: block; width: 100%; height: auto; border-radius: 22px; background: var(--ink); }
+.watch { display: grid; gap: 40px; } .watch video { display: block; width: 100%; height: auto; border-radius: 22px; background: var(--ink); } .watch .tall { display: none; }
 .price { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px 60px; align-items: start; }
 .price .big { font-size: clamp(54px, 9vw, 84px); line-height: 1; font-weight: 800; letter-spacing: -.03em; margin: 6px 0 10px; }
 .price ul { margin: 0; padding: 0; list-style: none; } .price li { padding: 14px 0; border-bottom: 1px solid var(--line); } .price li:first-child { border-top: 1px solid var(--line); }
@@ -119,7 +118,7 @@ aside { background: var(--card); border-radius: 22px; padding: 22px; } aside h2 
 .others ul, .guides { list-style: none; padding: 0; display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .others a, .guides a { display: inline-block; padding: 8px 0; font-weight: 600; }
 
 @media (max-width: 800px) {
-  .watch { grid-template-columns: 1fr; } .watch video { max-width: 300px; margin: 0 auto; }
+  .watch { gap: 30px; } .watch .wide { display: none; } .watch .tall { display: block; max-width: 300px; margin: 0 auto; }
   .top nav { display: none; } .heroin { display: flex; flex-direction: column; padding-top: 10px; padding-bottom: 50px; } .hero h1 { align-self: stretch; } .stage { order: 3; margin: 44px 0 0; } .book { width: min(240px, 62%); } .act .go { width: 100%; }
   .steps { grid-template-columns: 1fr; gap: 24px; } .price, .two, .orderbox { grid-template-columns: 1fr; } main > section { padding-top: 58px; } .orderbox { gap: 28px; }
   .roomy { grid-column: 1 / -1; }
