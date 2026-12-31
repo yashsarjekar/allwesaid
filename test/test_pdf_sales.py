@@ -10,7 +10,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from server.app import make_app
+from server.app import INDEXNOW, make_app
 from server.payments import Dodo, PaymentError, dodo_webhook_is_real
 from server.settings import ROOT, Settings
 from server.store import Store, tidy
@@ -104,6 +104,7 @@ def test_search_engines(site, tmp_path):
     with TestClient(make_app(settings(tmp_path / "open", search_open=True))) as c:
         robots = c.get("/robots.txt").text
         assert "Disallow: /\n" not in robots and "Disallow: /api/" in robots and "Sitemap: https://" in robots
+        assert c.get(f"/{INDEXNOW}.txt").text == INDEXNOW  # search engines read it to see that we own the site
         assert "x-robots-tag" not in c.get("/").headers and "x-robots-tag" not in c.get("/how-to-export-whatsapp-chat").headers
 
 
@@ -344,3 +345,28 @@ def test_a_copied_space_does_not_break_a_key(monkeypatch):
     monkeypatch.setenv("BASE_URL", "https://allwesaid.com/ ")
     s = Settings()
     assert (s.dodo_key, s.dodo_product, s.base_url) == ("dodo_test_x", "pdt_book", "https://allwesaid.com")
+
+
+def test_telling_search_engines_about_pages():
+    spec = importlib.util.spec_from_file_location("indexnow", ROOT / "scripts/indexnow.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    sent = []
+
+    def web(key, code=200):
+        def answer(req):
+            if req.method == "POST":
+                assert req.url.host == "api.indexnow.org"
+                sent.append(json.loads(req.content))
+                return httpx.Response(code)
+            if req.url.path == "/sitemap.xml":
+                return httpx.Response(200, text=f"<urlset><url><loc>{tool.SITE}/</loc></url><url><loc>{tool.SITE}/terms</loc></url></urlset>")
+            return httpx.Response(200, text=key)
+        return httpx.Client(transport=httpx.MockTransport(answer))
+
+    assert not tool.tell(http=web("something else"))[0] and not sent, "nothing is sent before the key is live"
+    assert not tool.tell(["/admin"], web(INDEXNOW))[0] and not sent, "only pages in the sitemap may be sent"
+    assert tool.tell(http=web(INDEXNOW, 202))[0]
+    assert sent[-1]["host"] == "allwesaid.com" and sent[-1]["urlList"] == [f"{tool.SITE}/", f"{tool.SITE}/terms"]
+    assert tool.tell(["/terms"], web(INDEXNOW))[0] and sent[-1]["urlList"] == [f"{tool.SITE}/terms"]
+    assert not tool.tell(http=web(INDEXNOW, 403))[0]

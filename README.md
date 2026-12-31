@@ -49,6 +49,8 @@ The name, prices, contact address and what is sold (`"sell": "pdf"` or `"print"`
 
 The plan, with every question mapped to one page, is in `../docs/seo-plan.md`. Each guide in `src/web/guides.jsx` answers the questions people ask Google, and the same answers go into its structured data. The build adds a canonical address and a share preview to every page that may be listed, and writes `dist/sitemap.xml`. The share picture is `public/pictures/share.jpg`; draw it again with `.venv/bin/python scripts/make-share.py` after changing the cover.
 
+After changing pages people can find, push, wait for the deploy, then tell Bing and the other [IndexNow](https://www.indexnow.org) search engines: `.venv/bin/python scripts/indexnow.py`. It sends every address in the live sitemap; name some pages to send only those. Google does not take part: use Search Console there.
+
 ## Where visitors come from
 
 Add `?from=` to links you post: `yt`, `ig`, `x`, `li`, `rd`, `wa`, `ph`, `hn` or `fb`, such as `https://allwesaid.com/?from=yt`. Google, Bing and the same sites are recognised without it. `/admin` shows visits, chats opened, books previewed and PDFs made for each. Only totals are kept.

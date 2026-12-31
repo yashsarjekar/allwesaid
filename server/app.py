@@ -43,6 +43,7 @@ BOOK = r"[0-9a-f]{64}"
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self'; "
        "connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 LOOSE = ("emoji.json", "icon.svg", "example-chat.zip", "sitemap.xml")
+INDEXNOW = "436339a3000054764475c3656afbfaa1"  # proves to Bing and others that we own the site (scripts/indexnow.py). It opens nothing, so it need not be a secret.
 WWW = "www." + OFFER["site"].removeprefix("https://")
 # Where a visit came from. A short fixed list, so nobody can fill the table with made-up names.
 FROM = Literal["", "youtube", "instagram", "x", "linkedin", "reddit", "whatsapp", "producthunt", "hackernews", "facebook", "google", "bing", "other"]
@@ -533,6 +534,12 @@ def make_app(settings: Settings | None = None, payments=None, pdf_payments=None)
         if not s.search_open:  # opens up only when we launch, with SEARCH=open
             return Response("User-agent: *\nDisallow: /\n", media_type="text/plain")
         return Response(f"User-agent: *\nDisallow: /api/\nDisallow: /admin\nDisallow: /pay/\nDisallow: /paid\n\nSitemap: {OFFER['site']}/sitemap.xml\n", media_type="text/plain")
+
+    @app.api_route(f"/{INDEXNOW}.txt", methods=["GET", "HEAD"])
+    def indexnow_key():
+        if not s.search_open:
+            raise HTTPException(404)
+        return Response(INDEXNOW, media_type="text/plain")
 
     for folder in ("assets", "fonts", "pictures"):
         app.mount(f"/{folder}", Packed(directory=s.site / folder, check_dir=False))
